@@ -63,7 +63,7 @@ def _download(url: str, destination: Path, expected_size: int) -> None:
         try:
             request = urllib.request.Request(
                 url,
-                headers={"User-Agent": "maid-k2-wyoming-model-fetch/1"},
+                headers={"User-Agent": "chibi-tts-docker-model-fetch/1"},
             )
             with urllib.request.urlopen(request, timeout=90) as response:
                 length = response.headers.get("Content-Length")

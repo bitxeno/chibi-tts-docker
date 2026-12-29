@@ -1,1 +1,1 @@
-"""Test package for maid-k2-wyoming."""
+"""Test package for chibi-tts-docker."""

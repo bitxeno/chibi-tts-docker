@@ -20,7 +20,7 @@ DEFAULT_TIMEOUT_SECONDS = 60.0
 DEFAULT_ORT_THREADS = 2
 DEFAULT_SPEED = 1.0
 DEFAULT_SEED = 42
-DEFAULT_ZEROCONF_NAME = "maid-k2-wyoming"
+DEFAULT_ZEROCONF_NAME = "chibi-tts-docker"
 
 _SUPPORTED_LANGUAGES = ("zh", "en")
 _ZEROCONF_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")

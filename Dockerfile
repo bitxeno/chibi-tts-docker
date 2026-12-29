@@ -64,7 +64,7 @@ FROM scratch AS runtime
 
 ARG LANGUAGES=zh,en
 
-LABEL org.opencontainers.image.title="maid-k2-wyoming" \
+LABEL org.opencontainers.image.title="chibi-tts-docker" \
       org.opencontainers.image.description="Maid K2-3481 Tiny Voca TTS service for the Wyoming protocol" \
       org.opencontainers.image.version="0.1.0" \
       org.opencontainers.image.licenses="Apache-2.0"

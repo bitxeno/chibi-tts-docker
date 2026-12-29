@@ -27,7 +27,7 @@ def main() -> int:
         stream=sys.stderr,
     )
     LOGGER.info(
-        "Starting maid-k2-wyoming %s (languages=%s, default=%s, threads=%d, "
+        "Starting chibi-tts-docker %s (languages=%s, default=%s, threads=%d, "
         "concurrency=%d, queue=%d)",
         __version__,
         ",".join(settings.languages),

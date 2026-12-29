@@ -4,13 +4,13 @@
 # are baked into the image, so `docker compose build` must use the same value.
 
 services:
-  maid-k2-tts:
+  chibi-tts-docker:
     build:
       context: .
       args:
         LANGUAGES: ${MAID_LANGUAGES:-zh,en}
-    image: ${MAID_IMAGE:-maid-k2-wyoming:0.1.0}
-    container_name: maid-k2-tts
+    image: ${MAID_IMAGE:-chibi-tts-docker:0.1.0}
+    container_name: chibi-tts-docker
     restart: unless-stopped
     ports:
       - "${WYOMING_PORT:-10300}:10300"
@@ -25,7 +25,7 @@ services:
       MAX_QUEUE: ${MAX_QUEUE:-8}
       SYNTHESIS_TIMEOUT_SECONDS: ${SYNTHESIS_TIMEOUT_SECONDS:-60}
       WYOMING_ZEROCONF: ${WYOMING_ZEROCONF:-false}
-      WYOMING_ZEROCONF_NAME: ${WYOMING_ZEROCONF_NAME:-maid-k2-wyoming}
+      WYOMING_ZEROCONF_NAME: ${WYOMING_ZEROCONF_NAME:-chibi-tts-docker}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     # The service keeps no state on disk: everything it needs is read-only.
     read_only: true

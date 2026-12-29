@@ -117,7 +117,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
           labels: |
-            org.opencontainers.image.title=maid-k2-wyoming
+            org.opencontainers.image.title=chibi-tts-docker
             org.opencontainers.image.description=Maid K2-3481 Tiny Voca TTS service for the Wyoming protocol
 
       - name: Build and publish multi-architecture image
@@ -133,8 +133,8 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             LANGUAGES=${{ env.LANGUAGES }}
-          cache-from: type=gha,scope=maid-k2-wyoming
-          cache-to: type=gha,mode=max,scope=maid-k2-wyoming
+          cache-from: type=gha,scope=chibi-tts-docker
+          cache-to: type=gha,mode=max,scope=chibi-tts-docker
           provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
           sbom: ${{ github.event_name != 'pull_request' }}
 

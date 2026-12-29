@@ -1,4 +1,4 @@
-# maid-k2-wyoming
+# chibi-tts-docker
 
 Offline text-to-speech service for [Home Assistant](https://www.home-assistant.io/) using the
 [Wyoming protocol](https://github.com/rhasspy/wyoming), running
@@ -17,18 +17,18 @@ on CPU with ONNX Runtime.
 ```sh
 docker compose up -d --build
 docker compose ps          # wait for "healthy"
-docker logs -f maid-k2-tts
+docker logs -f chibi-tts-docker
 ```
 
 Or without Compose:
 
 ```sh
-docker build -t maid-k2-wyoming:0.1.0 .
-docker run -d --name maid-k2-tts --restart unless-stopped \
+docker build -t chibi-tts-docker:0.1.0 .
+docker run -d --name chibi-tts-docker --restart unless-stopped \
   -p 10300:10300 \
   --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  maid-k2-wyoming:0.1.0
+  chibi-tts-docker:0.1.0
 ```
 
 The service listens on TCP `10300`. The container runs as UID/GID `10001` and needs no writable
@@ -94,12 +94,12 @@ advertises. With Docker bridge networking, discovery will not work; add the inte
 as above. On Linux hosts you can use host networking instead:
 
 ```sh
-docker run -d --name maid-k2-tts --network host --restart unless-stopped \
+docker run -d --name chibi-tts-docker --network host --restart unless-stopped \
   -e WYOMING_ZEROCONF=true \
   -e WYOMING_ZEROCONF_HOST=192.168.1.10 \
   --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  maid-k2-wyoming:0.1.0
+  chibi-tts-docker:0.1.0
 ```
 
 ## Configuration
@@ -117,7 +117,7 @@ docker run -d --name maid-k2-tts --network host --restart unless-stopped \
 | `MAX_QUEUE` | `8` | Additional requests allowed to wait; beyond `MAX_CONCURRENCY + MAX_QUEUE` the service returns a `busy` error. |
 | `SYNTHESIS_TIMEOUT_SECONDS` | `60` | Per-request time limit (`timeout` error; a running ONNX call cannot be interrupted mid-kernel). |
 | `WYOMING_ZEROCONF` | `false` | Register `_wyoming._tcp.local.` for auto-discovery. |
-| `WYOMING_ZEROCONF_NAME` | `maid-k2-wyoming` | mDNS instance label (letters, digits, hyphens). |
+| `WYOMING_ZEROCONF_NAME` | `chibi-tts-docker` | mDNS instance label (letters, digits, hyphens). |
 | `WYOMING_ZEROCONF_HOST` | auto-detected | IPv4 address to advertise. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`. Request text is never logged. |
 
@@ -126,8 +126,8 @@ docker run -d --name maid-k2-tts --network host --restart unless-stopped \
 Models are baked at build time, so choose languages with a build argument:
 
 ```sh
-docker build --build-arg LANGUAGES=zh -t maid-k2-wyoming:0.1.0-zh .
-docker build --build-arg LANGUAGES=en -t maid-k2-wyoming:0.1.0-en .
+docker build --build-arg LANGUAGES=zh -t chibi-tts-docker:0.1.0-zh .
+docker build --build-arg LANGUAGES=en -t chibi-tts-docker:0.1.0-en .
 ```
 
 Measured on linux/arm64: bilingual 88.7 MB, English-only 83.9 MB. When using Compose, set
