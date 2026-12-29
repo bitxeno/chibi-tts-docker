@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.cache
+.pytest_cache
+.venv
+**/__pycache__
+**/*.pyc
+*.wav
+build
+dist
+tests
+docs
+

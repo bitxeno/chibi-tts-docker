@@ -1,0 +1,43 @@
+# Minimal deployment for Home Assistant's Wyoming protocol integration.
+#
+# MAID_LANGUAGES is a *build* argument as well as a runtime setting: the models
+# are baked into the image, so `docker compose build` must use the same value.
+
+services:
+  maid-k2-tts:
+    build:
+      context: .
+      args:
+        LANGUAGES: ${MAID_LANGUAGES:-zh,en}
+    image: ${MAID_IMAGE:-maid-k2-wyoming:0.1.0}
+    container_name: maid-k2-tts
+    restart: unless-stopped
+    ports:
+      - "${WYOMING_PORT:-10300}:10300"
+    environment:
+      MAID_LANGUAGES: ${MAID_LANGUAGES:-zh,en}
+      DEFAULT_VOICE: ${DEFAULT_VOICE:-maid-k2-3481-zh}
+      ORT_THREADS: ${ORT_THREADS:-2}
+      TTS_SPEED: ${TTS_SPEED:-1.0}
+      TTS_SEED: ${TTS_SEED:-42}
+      TTS_MAX_TEXT_CHARS: ${TTS_MAX_TEXT_CHARS:-2000}
+      MAX_CONCURRENCY: ${MAX_CONCURRENCY:-1}
+      MAX_QUEUE: ${MAX_QUEUE:-8}
+      SYNTHESIS_TIMEOUT_SECONDS: ${SYNTHESIS_TIMEOUT_SECONDS:-60}
+      WYOMING_ZEROCONF: ${WYOMING_ZEROCONF:-false}
+      WYOMING_ZEROCONF_NAME: ${WYOMING_ZEROCONF_NAME:-maid-k2-wyoming}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # The service keeps no state on disk: everything it needs is read-only.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
