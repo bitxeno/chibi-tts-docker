@@ -15,20 +15,20 @@ on CPU with ONNX Runtime.
 ## Quick start
 
 ```sh
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps          # wait for "healthy"
 docker logs -f chibi-tts-docker
 ```
 
-Or without Compose:
+Or run the published image directly without Compose:
 
 ```sh
-docker build -t chibi-tts-docker:0.1.0 .
 docker run -d --name chibi-tts-docker --restart unless-stopped \
   -p 10300:10300 \
   --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  chibi-tts-docker:0.1.0
+  ghcr.io/bitxeno/chibi-tts-docker:latest
 ```
 
 The service listens on TCP `10300`. The container runs as UID/GID `10001` and needs no writable
@@ -43,9 +43,7 @@ with the real models, then builds and pushes a multi-architecture image (`linux/
 
 ```sh
 docker pull ghcr.io/bitxeno/chibi-tts-docker:latest
-
-# Run the published image with Compose without rebuilding locally
-MAID_IMAGE=ghcr.io/bitxeno/chibi-tts-docker:latest docker compose up -d --no-build
+docker compose up -d
 ```
 
 | Trigger | What happens | Image tags |
@@ -130,8 +128,9 @@ docker build --build-arg LANGUAGES=zh -t chibi-tts-docker:0.1.0-zh .
 docker build --build-arg LANGUAGES=en -t chibi-tts-docker:0.1.0-en .
 ```
 
-Measured on linux/arm64: bilingual 88.7 MB, English-only 83.9 MB. When using Compose, set
-`MAID_LANGUAGES=en` in the environment so the runtime setting matches the build.
+Measured on linux/arm64: bilingual 88.7 MB, English-only 83.9 MB. The Compose file always deploys
+the published bilingual `latest` image. Single-language builds are local images; run them with
+`docker run` using the local tag above (or a Compose override).
 
 For a faster/alternative model download, pass `--build-arg MODEL_ENDPOINT=https://hf-mirror.com`
 (or set `MODEL_ENDPOINT`). Files are always verified against the pinned SHA-256 manifest.
@@ -212,7 +211,7 @@ upstream `LICENSE`, `NOTICE` and third-party licence files are shipped in `/opt/
 | `ruff check` / `ruff format` | clean |
 | Image size (bilingual) | 88,737,018 bytes (88.7 MB) |
 | Container, read-only root + tmpfs + cap-drop ALL | healthy, UID/GID 10001 |
-| `docker compose up -d --build` | healthy, protocol smoke test passed |
+| `docker compose` local build | healthy, protocol smoke test passed |
 | Offline run (`--network none`) | describe + synthesize succeeded |
 | `describe` | 1 program, voices `maid-k2-3481-zh` / `maid-k2-3481-en`, streaming false |
 | Real synthesis in container | zh 3.97 s audio in 78 ms (RTF 0.02), en 3.21 s in 34 ms (RTF 0.01) |

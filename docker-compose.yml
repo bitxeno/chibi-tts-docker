@@ -1,15 +1,9 @@
-# Minimal deployment for Home Assistant's Wyoming protocol integration.
-#
-# MAID_LANGUAGES is a *build* argument as well as a runtime setting: the models
-# are baked into the image, so `docker compose build` must use the same value.
+# Deployment for Home Assistant's Wyoming protocol integration using the
+# published multi-architecture image from GitHub Container Registry.
 
 services:
   chibi-tts-docker:
-    build:
-      context: .
-      args:
-        LANGUAGES: ${MAID_LANGUAGES:-zh,en}
-    image: ${MAID_IMAGE:-chibi-tts-docker:0.1.0}
+    image: ghcr.io/bitxeno/chibi-tts-docker:latest
     container_name: chibi-tts-docker
     restart: unless-stopped
     ports:
