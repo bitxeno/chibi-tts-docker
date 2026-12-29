@@ -97,7 +97,7 @@ docker run -d --name chibi-tts-docker --network host --restart unless-stopped \
   -e WYOMING_ZEROCONF_HOST=192.168.1.10 \
   --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  chibi-tts-docker:0.1.0
+  ghcr.io/bitxeno/chibi-tts-docker:latest
 ```
 
 ## Configuration
