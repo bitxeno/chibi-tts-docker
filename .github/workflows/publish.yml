@@ -118,7 +118,7 @@ jobs:
             type=sha,prefix=sha-
           labels: |
             org.opencontainers.image.title=chibi-tts-docker
-            org.opencontainers.image.description=Maid K2-3481 Tiny Voca TTS service for the Wyoming protocol
+            org.opencontainers.image.description=chibi-tts: offline TTS service for the Wyoming protocol
 
       - name: Build and publish multi-architecture image
         id: build

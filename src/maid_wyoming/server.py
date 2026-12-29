@@ -35,7 +35,7 @@ from .voices import (
 )
 
 LOGGER = logging.getLogger(__name__)
-PROGRAM_NAME = "Maid K2-3481 Tiny Voca"
+PROGRAM_NAME = "chibi-tts"
 MODEL_URL = "https://huggingface.co/uezo/maid-k2-3481-tiny-voca"
 AUDIO_CHUNK_BYTES = 4096
 

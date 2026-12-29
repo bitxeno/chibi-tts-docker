@@ -31,7 +31,7 @@ def test_describe_advertises_bilingual_tts() -> None:
             info = Info.from_event(event)
             assert len(info.tts) == 1
             program = info.tts[0]
-            assert program.name == "Maid K2-3481 Tiny Voca"
+            assert program.name == "chibi-tts"
             assert program.installed is True
             assert program.supports_synthesize_streaming is False
             assert program.attribution.url.endswith("/uezo/maid-k2-3481-tiny-voca")

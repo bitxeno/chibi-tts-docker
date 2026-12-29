@@ -65,7 +65,7 @@ FROM scratch AS runtime
 ARG LANGUAGES=zh,en
 
 LABEL org.opencontainers.image.title="chibi-tts-docker" \
-      org.opencontainers.image.description="Maid K2-3481 Tiny Voca TTS service for the Wyoming protocol" \
+      org.opencontainers.image.description="chibi-tts: offline TTS service for the Wyoming protocol" \
       org.opencontainers.image.version="0.1.0" \
       org.opencontainers.image.licenses="Apache-2.0"
 
@@ -91,4 +91,3 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-m", "maid_wyoming.healthcheck"]
 
 ENTRYPOINT ["python", "-m", "maid_wyoming"]
-

@@ -63,14 +63,14 @@ changed later under the package settings on GitHub.
 
 1. **Settings → Devices & services → Add integration → Wyoming Protocol**
 2. Enter the Docker host's IP address and port `10300`.
-3. Home Assistant discovers a TTS entity named **Maid K2-3481 Tiny Voca** with two voices.
+3. Home Assistant discovers a TTS entity named **chibi-tts** with two voices.
 
 Use it in an Assist pipeline, or call it from an automation:
 
 ```yaml
 action: tts.speak
 target:
-  entity_id: tts.maid_k2_3481_tiny_voca   # check the actual entity id after adding
+  entity_id: tts.chibi_tts   # check the actual entity id after adding
 data:
   media_player_entity_id: media_player.living_room
   message: "主人，早上好！今天天气不错。"
