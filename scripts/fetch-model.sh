@@ -1,5 +1,5 @@
 #!/bin/sh
-# Download and SHA-256 verify the pinned mili-tts v0.3.1 assets.
+# Download and SHA-256 verify the pinned mili-tts v0.3.3 assets.
 #
 # Usage: scripts/fetch-model.sh [output-dir]
 #
@@ -12,7 +12,7 @@
 set -eu
 
 REPOSITORY="kevinzhow/mili-tts"
-REVISION="0ec52ade9702862e980d4bb3e08169532c56e899"
+REVISION="c9bf052c2b6ae813397002a578d862d88e15d766"
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 list="$here/../model-files.sha256"

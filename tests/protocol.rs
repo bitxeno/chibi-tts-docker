@@ -7,11 +7,11 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use chibi_tts_docker::config::Settings;
-use chibi_tts_docker::engine::{AudioResult, SynthError, Synthesizer};
-use chibi_tts_docker::healthcheck;
-use chibi_tts_docker::server::Server;
-use chibi_tts_docker::wyoming::{self, Event};
+use tiny_tts_docker::config::Settings;
+use tiny_tts_docker::engine::{AudioResult, SynthError, Synthesizer};
+use tiny_tts_docker::healthcheck;
+use tiny_tts_docker::server::Server;
+use tiny_tts_docker::wyoming::{self, Event};
 
 fn settings(overrides: &[(&str, &str)]) -> Settings {
     // The configuration rejects port 0, so reserve a free port and hand it over.
@@ -219,7 +219,7 @@ fn describe_advertises_bilingual_tts() {
 
     assert_eq!(info.kind, wyoming::INFO);
     let program = &info.data["tts"][0];
-    assert_eq!(program["name"], "chibi-tts");
+    assert_eq!(program["name"], "tiny-tts");
     assert_eq!(program["installed"], true);
     assert_eq!(program["supports_synthesize_streaming"], false);
     let names: Vec<&str> = program["voices"]

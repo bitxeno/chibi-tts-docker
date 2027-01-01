@@ -1,26 +1,26 @@
 [package]
-name = "chibi-tts-docker"
-version = "0.2.0"
+name = "tiny-tts-docker"
+version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Offline mili-tts text-to-speech service for the Wyoming protocol"
 publish = false
 
 [lib]
-name = "chibi_tts_docker"
+name = "tiny_tts_docker"
 path = "src/lib.rs"
 
 [[bin]]
-name = "chibi-tts"
+name = "tiny-tts"
 path = "src/main.rs"
 
 [dependencies]
 libc = "0.2"
 log = { version = "0.4", features = ["std"] }
 mdns-sd = "0.13"
-# mili-tts v0.3.1: bilingual zh-en-l1-1 frontends, mili-yomi-zh, frozen trunk
+# mili-tts v0.3.3: bilingual zh-en-l1-1 frontends, mili-yomi-zh, frozen trunk
 # and the hot-swappable FiLM voice adapters (Apache-2.0).
-mili-web = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "72c36fb7873e4e01b6928cb77bc3e277a4cde4f3" }
+mili-web = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "e993a998ac4ef55d090f2c5bd6f881749eac1f8a" }
 serde_json = "1"
 
 [dev-dependencies]

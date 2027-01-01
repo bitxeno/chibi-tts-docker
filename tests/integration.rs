@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use chibi_tts_docker::engine::{
+use tiny_tts_docker::engine::{
     adapter_relative, MiliSynthesizer, Synthesizer, TRUNK_RELATIVE, YOMI_RELATIVE,
 };
 

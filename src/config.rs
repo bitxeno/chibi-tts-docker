@@ -17,7 +17,7 @@ pub const DEFAULT_MAX_QUEUE: usize = 8;
 pub const DEFAULT_TIMEOUT_SECONDS: f64 = 60.0;
 pub const DEFAULT_SPEED: f64 = 1.0;
 pub const DEFAULT_SEED: u32 = 42;
-pub const DEFAULT_ZEROCONF_NAME: &str = "chibi-tts-docker";
+pub const DEFAULT_ZEROCONF_NAME: &str = "tiny-tts-docker";
 
 /// Log verbosity accepted by `LOG_LEVEL`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

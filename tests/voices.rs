@@ -1,6 +1,6 @@
 //! Voice catalogue and Wyoming voice request routing.
 
-use chibi_tts_docker::voices::{
+use tiny_tts_docker::voices::{
     description, normalize_language, normalize_voice_name, resolve_voice, VoiceRequest,
     VOICE_LANGUAGES, VOICE_NAMES,
 };

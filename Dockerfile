@@ -23,9 +23,9 @@ WORKDIR /build
 # artifacts and quietly ship the empty stub binary.
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-RUN cargo build --release --locked --bin chibi-tts \
- && install -D -m 0755 target/release/chibi-tts /out/chibi-tts \
- && if readelf -l /out/chibi-tts | grep -q INTERP; then \
+RUN cargo build --release --locked --bin tiny-tts \
+ && install -D -m 0755 target/release/tiny-tts /out/tiny-tts \
+ && if readelf -l /out/tiny-tts | grep -q INTERP; then \
         echo 'the binary is dynamically linked, not static' >&2; exit 1; \
     fi
 
@@ -56,9 +56,9 @@ FROM scratch AS runtime
 
 ARG MILI_VOICES=suqing,linxi,luchuan
 
-LABEL org.opencontainers.image.title="chibi-tts-docker" \
-      org.opencontainers.image.description="chibi-tts: offline mili-tts service for the Wyoming protocol" \
-      org.opencontainers.image.version="0.2.0" \
+LABEL org.opencontainers.image.title="tiny-tts-docker" \
+      org.opencontainers.image.description="tiny-tts: offline mili-tts service for the Wyoming protocol" \
+      org.opencontainers.image.version="0.3.0" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 ENV MILI_MODEL_DIR=/opt/model \
@@ -67,7 +67,7 @@ ENV MILI_MODEL_DIR=/opt/model \
     WYOMING_PORT=10300 \
     LOG_LEVEL=INFO
 
-COPY --from=build /out/chibi-tts /usr/local/bin/chibi-tts
+COPY --from=build /out/tiny-tts /usr/local/bin/tiny-tts
 COPY --from=model-assets /opt/model /opt/model
 
 # No /etc/passwd exists in a scratch image, so the numeric IDs are used.
@@ -76,6 +76,6 @@ EXPOSE 10300
 STOPSIGNAL SIGTERM
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["chibi-tts", "--healthcheck"]
+    CMD ["tiny-tts", "--healthcheck"]
 
-ENTRYPOINT ["chibi-tts"]
+ENTRYPOINT ["tiny-tts"]

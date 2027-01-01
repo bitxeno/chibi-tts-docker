@@ -1,11 +1,11 @@
-# Pinned mili-tts v0.3.1 assets (kevinzhow/mili-tts @ 0ec52ade9702862e980d4bb3e08169532c56e899).
+# Pinned mili-tts v0.3.3 assets (kevinzhow/mili-tts @ c9bf052c2b6ae813397002a578d862d88e15d766).
 # Columns: sha256  path-under-model-dir  voice-group
 # "common" files are needed by every build; the other groups are the FiLM
 # voice adapters selected with MILI_VOICES. Apache-2.0.
 36dbd4235ba07efde1f88e70f553403b04a0d964892d21afbcdb28f41bcd3bd8  LICENSE  common
 a49cf9ba2ff0249e71faa63bed4ac61d17a9403c553724c81cde0e73b41b2533  NOTICE  common
-76d0d8dba0bccb17baff18410f6fda1a98b5ff9ba1f8c542e3d416375da553b2  README.md  common
-7875cdcbe9716fe96d28e7bc1178de35605adf5d68c7b106fa89d26a123fc45b  checksums.sha256  common
+e4ba51e58a9835f7b08416a94dff02608a4d05b9e932a44950aa8ae8e3fd6fff  README.md  common
+7e58bfd79922d69476283ba537149539b011770c4fe09b88fd53034956c7733f  checksums.sha256  common
 7d906c8c849f80d1bec8a5b61e368c3bcbd0ac3d2d1cdcf8dfcf5fe550d3b5a6  mili-tts-zh-en/mili-tts-zh-en-v0.3.0-trunk-pn1p0-q8_0.gguf  common
 3b0047ca00e52fbb7b19c74f8d8ccabff23720aa92dfbd1479df695614a54003  mili-yomi-zh/mili-yomi-zh-q8_0.gguf  common
 0bda8bbb64a0ef5a8d24eca13f08332145273f5da3faa57625a42e9263547c08  mili-tts-zh-en/mili-tts-zh-en-v0.3.0-suqing-pn1p0-q8_0.film.gguf  suqing

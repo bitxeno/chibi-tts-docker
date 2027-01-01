@@ -1,6 +1,6 @@
 //! Environment parsing and validation.
 
-use chibi_tts_docker::config::{LogLevel, Settings};
+use tiny_tts_docker::config::{LogLevel, Settings};
 
 fn load(pairs: &[(&str, &str)]) -> Result<Settings, String> {
     Settings::from_pairs(pairs.iter().copied()).map_err(|error| error.to_string())
@@ -19,7 +19,7 @@ fn defaults_are_all_voices_with_suqing_default() {
     assert_eq!(settings.default_voice, "suqing");
     assert_eq!(settings.model_dir.to_str(), Some("/opt/model"));
     assert!(!settings.zeroconf);
-    assert_eq!(settings.zeroconf_name, "chibi-tts-docker");
+    assert_eq!(settings.zeroconf_name, "tiny-tts-docker");
     assert_eq!(settings.max_concurrency, 1);
     assert_eq!(settings.max_queue, 8);
     assert_eq!(settings.max_text_chars, 2000);

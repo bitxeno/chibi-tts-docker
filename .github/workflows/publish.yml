@@ -117,8 +117,8 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
           labels: |
-            org.opencontainers.image.title=chibi-tts-docker
-            org.opencontainers.image.description=chibi-tts: offline mili-tts service for the Wyoming protocol
+            org.opencontainers.image.title=tiny-tts-docker
+            org.opencontainers.image.description=tiny-tts: offline mili-tts service for the Wyoming protocol
 
       - name: Build and publish multi-architecture image
         id: build
@@ -133,8 +133,8 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             MILI_VOICES=${{ env.MILI_VOICES }}
-          cache-from: type=gha,scope=chibi-tts-docker
-          cache-to: type=gha,mode=max,scope=chibi-tts-docker
+          cache-from: type=gha,scope=tiny-tts-docker
+          cache-to: type=gha,mode=max,scope=tiny-tts-docker
           provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
           sbom: ${{ github.event_name != 'pull_request' }}
 

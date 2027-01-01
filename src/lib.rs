@@ -18,7 +18,7 @@ pub mod wyoming;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Program name advertised in the Wyoming `info` event.
-pub const PROGRAM_NAME: &str = "chibi-tts";
+pub const PROGRAM_NAME: &str = "tiny-tts";
 
 /// Where the weights come from; used for the `info` attribution.
 pub const MODEL_URL: &str = "https://huggingface.co/kevinzhow/mili-tts";

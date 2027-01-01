@@ -4,8 +4,8 @@ use std::io::{BufReader, Cursor};
 
 use serde_json::Value;
 
-use chibi_tts_docker::config::Settings;
-use chibi_tts_docker::wyoming::{
+use tiny_tts_docker::config::Settings;
+use tiny_tts_docker::wyoming::{
     self, audio_chunk_event, audio_start_event, audio_stop_event, describe_event, error_event,
     info_event, parse_synthesize, read_event, write_event, Event,
 };
@@ -95,7 +95,7 @@ fn info_event_advertises_three_bilingual_voices() {
     let programs = info.data["tts"].as_array().expect("tts array");
     assert_eq!(programs.len(), 1);
     let program = &programs[0];
-    assert_eq!(program["name"], "chibi-tts");
+    assert_eq!(program["name"], "tiny-tts");
     assert_eq!(program["installed"], true);
     assert_eq!(program["supports_synthesize_streaming"], false);
     assert!(program["description"]

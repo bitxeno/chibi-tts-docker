@@ -4,10 +4,10 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use chibi_tts_docker::config::Settings;
-use chibi_tts_docker::engine::{MiliSynthesizer, Synthesizer};
-use chibi_tts_docker::server::Server;
-use chibi_tts_docker::{healthcheck, logging, mdns, VERSION};
+use tiny_tts_docker::config::Settings;
+use tiny_tts_docker::engine::{MiliSynthesizer, Synthesizer};
+use tiny_tts_docker::server::Server;
+use tiny_tts_docker::{healthcheck, logging, mdns, VERSION};
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -25,8 +25,8 @@ fn install_signal_handlers() {
 
 fn usage() -> String {
     format!(
-        "chibi-tts {VERSION}\n\n\
-         Usage: chibi-tts [--healthcheck | --help]\n\n\
+        "tiny-tts {VERSION}\n\n\
+         Usage: tiny-tts [--healthcheck | --help]\n\n\
          With no arguments, serves the Wyoming protocol on $WYOMING_HOST:$WYOMING_PORT.\n\
          --healthcheck  send a describe request and exit 0 when a voice is installed\n\
          --help         print this message"
@@ -67,7 +67,7 @@ fn run() -> ExitCode {
     };
     logging::init(settings.log_level);
     log::info!(
-        "Starting chibi-tts-docker {VERSION} (voices={}, default={}, concurrency={}, queue={})",
+        "Starting tiny-tts-docker {VERSION} (voices={}, default={}, concurrency={}, queue={})",
         settings.voices.join(","),
         settings.default_voice,
         settings.max_concurrency,

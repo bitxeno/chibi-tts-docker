@@ -1,8 +1,8 @@
-# chibi-tts-docker
+# tiny-tts-docker
 
 Offline text-to-speech service for [Home Assistant](https://www.home-assistant.io/) using the
 [Wyoming protocol](https://github.com/rhasspy/wyoming), running
-[`kevinzhow/mili-tts`](https://huggingface.co/kevinzhow/mili-tts) `v0.3.1` on CPU.
+[`kevinzhow/mili-tts`](https://huggingface.co/kevinzhow/mili-tts) `v0.3.3` on CPU.
 
 The whole service is one statically linked Rust binary: the Wyoming protocol server, the
 `zh-en-l1-1` frontends, `mili-yomi-zh` polyphone model and the acoustic model all run in-process.
@@ -18,22 +18,26 @@ There is no Python, no ONNX Runtime, no PyTorch, no libc at runtime, and no shel
 - **Offline**: model files are SHA-256 verified at build time and baked into the image; the
   container makes no outbound network calls at runtime
 
+> **Renamed from `chibi-tts-docker` (v0.3.0).** The image, container, binary, Wyoming program name
+> and default mDNS label are now `tiny-tts`; pull `ghcr.io/bitxeno/tiny-tts-docker`. The
+> configuration variables are unchanged, so an existing deployment only needs the new image name.
+
 ## Quick start
 
 ```sh
 docker compose pull
 docker compose up -d
 docker compose ps          # wait for "healthy"
-docker logs -f chibi-tts-docker
+docker logs -f tiny-tts-docker
 ```
 
 Or run the published image directly without Compose:
 
 ```sh
-docker run -d --name chibi-tts-docker --restart unless-stopped \
+docker run -d --name tiny-tts-docker --restart unless-stopped \
   -p 10300:10300 \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-  ghcr.io/bitxeno/chibi-tts-docker:latest
+  ghcr.io/bitxeno/tiny-tts-docker:latest
 ```
 
 The service listens on TCP `10300`. The container runs as UID/GID `10001` and needs no writable
@@ -47,7 +51,7 @@ with the Wyoming `voice.name` field, or change the default for all requests:
 ```yaml
 action: tts.speak
 target:
-  entity_id: tts.chibi_tts
+  entity_id: tts.tiny_tts
 data:
   media_player_entity_id: media_player.living_room
   message: "主人，早上好！今天天气不错。"
@@ -67,7 +71,7 @@ selects the default voice. Explicitly requesting an unavailable voice name is an
 silent fallback. Switch only some voices at build time, for example:
 
 ```sh
-docker build --build-arg MILI_VOICES=suqing,linxi -t chibi-tts-docker:two-voices .
+docker build --build-arg MILI_VOICES=suqing,linxi -t tiny-tts-docker:two-voices .
 ```
 
 ## Published GHCR image
@@ -78,14 +82,14 @@ assets, runs `cargo fmt`, `cargo clippy` and the full test suite, then builds an
 multi-architecture image (`linux/amd64`, `linux/arm64`) to the GitHub Container Registry.
 
 ```sh
-docker pull ghcr.io/bitxeno/chibi-tts-docker:latest
+docker pull ghcr.io/bitxeno/tiny-tts-docker:latest
 docker compose up -d
 ```
 
 | Trigger | What happens | Image tags |
 |---|---|---|
 | Push to `main` | Tests, then multi-arch build and push | `latest`, `main`, `sha-<short>` |
-| Push tag `v0.2.0` | Tests, then multi-arch build and push | `0.2.0`, `0.2`, `latest`, `sha-<short>` |
+| Push tag `v0.3.0` | Tests, then multi-arch build and push | `0.3.0`, `0.3`, `latest`, `sha-<short>` |
 | Pull request to `main` | Tests and a `linux/amd64` build check; nothing is pushed | — |
 | Manual `workflow_dispatch` | Tests, then build and push from the selected branch | `latest`/`main`/`sha-<short>` when run on `main` |
 
@@ -99,7 +103,7 @@ changed later under the package settings on GitHub.
 
 1. **Settings → Devices & services → Add integration → Wyoming Protocol**
 2. Enter the Docker host's IP address and port `10300`.
-3. Home Assistant discovers a TTS entity named **chibi-tts** with three voices: `suqing`,
+3. Home Assistant discovers a TTS entity named **tiny-tts** with three voices: `suqing`,
    `linxi`, and `luchuan`.
 
 Use it in an Assist pipeline, or call it from an automation (see [Voice switching](#voice-switching)
@@ -112,11 +116,11 @@ advertises. With Docker bridge networking, discovery will not work; add the inte
 as above. On Linux hosts you can use host networking instead:
 
 ```sh
-docker run -d --name chibi-tts-docker --network host --restart unless-stopped \
+docker run -d --name tiny-tts-docker --network host --restart unless-stopped \
   -e WYOMING_ZEROCONF=true \
   -e WYOMING_ZEROCONF_HOST=192.168.1.10 \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-  ghcr.io/bitxeno/chibi-tts-docker:latest
+  ghcr.io/bitxeno/tiny-tts-docker:latest
 ```
 
 ## Configuration
@@ -134,7 +138,7 @@ docker run -d --name chibi-tts-docker --network host --restart unless-stopped \
 | `MAX_QUEUE` | `8` | Additional requests allowed to wait; beyond `MAX_CONCURRENCY + MAX_QUEUE` the service returns a `busy` error. |
 | `SYNTHESIS_TIMEOUT_SECONDS` | `60` | Per-request time limit (`timeout` error; a running inference call cannot be interrupted mid-kernel). |
 | `WYOMING_ZEROCONF` | `false` | Register `_wyoming._tcp.local.` for auto-discovery. |
-| `WYOMING_ZEROCONF_NAME` | `chibi-tts-docker` | mDNS instance label (letters, digits, hyphens). |
+| `WYOMING_ZEROCONF_NAME` | `tiny-tts-docker` | mDNS instance label (letters, digits, hyphens). |
 | `WYOMING_ZEROCONF_HOST` | auto-detected | IPv4 address to advertise. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`. Request text is never logged. |
 
@@ -154,7 +158,7 @@ For a faster/alternative model download, pass `--build-arg MODEL_ENDPOINT=https:
   `unsupported_text_format`, `invalid_request`, `invalid_text`, `text_too_long`, `busy`, `timeout`,
   `internal_error`. Internal exception details are not exposed to clients.
 - Unsupported event types are ignored for forward compatibility.
-- `chibi-tts --healthcheck` performs the same `describe` handshake, which is what the container
+- `tiny-tts --healthcheck` performs the same `describe` handshake, which is what the container
   `HEALTHCHECK` runs.
 
 Home Assistant wraps the received PCM into a WAV file itself, so no audio container or transcoder
@@ -162,7 +166,7 @@ is included in the image.
 
 ## Limitations
 
-- **No Japanese** and no other languages: this repository targets the mili-tts v0.3.1 ZH-EN
+- **No Japanese** and no other languages: this repository targets the mili-tts v0.3.3 ZH-EN
   bilingual model.
 - **No input streaming** (`supports_synthesize_streaming` is `false`); audio is generated first and
   then sent in chunks.
@@ -179,7 +183,7 @@ Rust 1.100 or newer; no Python is required.
 
 ```sh
 sh scripts/fetch-model.sh .cache/model   # ~8.1 MB, SHA-256 verified
-cargo build --release                    # -> target/release/chibi-tts
+cargo build --release                    # -> target/release/tiny-tts
 cargo test                               # 47 tests, including real-model integration tests
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
@@ -188,7 +192,7 @@ cargo clippy --all-targets -- -D warnings
 Run locally without Docker:
 
 ```sh
-MILI_MODEL_DIR=.cache/model WYOMING_HOST=127.0.0.1 ./target/release/chibi-tts
+MILI_MODEL_DIR=.cache/model WYOMING_HOST=127.0.0.1 ./target/release/tiny-tts
 ```
 
 Tests cover configuration validation, voice routing (including per-request voice switching), the
@@ -202,12 +206,12 @@ voices. The real-model tests skip themselves when the assets or the cache are ab
   fully static binary, then asserts with `readelf` that the result has no interpreter (a dynamic
   binary would not run in the final stage).
 - Stage 2 (`model-assets`): `scripts/fetch-model.sh` downloads the exact pinned HF revision
-  `0ec52ade9702862e980d4bb3e08169532c56e899` and verifies every file against
+  `c9bf052c2b6ae813397002a578d862d88e15d766` and verifies every file against
   `model-files.sha256`; only the requested voices are downloaded.
 - Stage 3 (`runtime`): `FROM scratch` plus the 5.6 MB binary and the 8.1 MB of model assets. No
   shell, package manager, compiler, libc, Python or caches are present.
 
-Model weights, frontends and bundled dictionaries are Apache-2.0 from `kevinzhow/mili-tts` v0.3.1;
+Model weights, frontends and bundled dictionaries are Apache-2.0 from `kevinzhow/mili-tts` v0.3.3;
 its `LICENSE`, `NOTICE`, `README.md` and `checksums.sha256` are shipped in `/opt/model`.
 
 ## Verification summary (local arm64, Apple Silicon host)
@@ -219,7 +223,7 @@ its `LICENSE`, `NOTICE`, `README.md` and `checksums.sha256` are shipped in `/opt
 | Static binary | 5,837,272 bytes, no dynamic section (`readelf -d`) |
 | Docker image (all voices, linux/arm64) | 12.6 MB, healthy as UID 10001 with a read-only root |
 | `describe` | 1 program, voices `suqing` / `linxi` / `luchuan`, streaming false |
-| Real synthesis in the container | zh 3.06 s / 3.37 s / 2.94 s of audio for the three voices; en works through the default voice |
+| Real synthesis in the container | zh 3.02 s / 3.31 s / 2.91 s of audio for the three voices; en works through the default voice |
 | Voice switching | per-request `voice.name` selects a distinct PCM output for each of the three voices |
 | Error handling | unknown voice → `invalid_voice`; SSML → `unsupported_text_format`; empty/too long text → protocol errors |
 
@@ -228,7 +232,7 @@ its `LICENSE`, `NOTICE`, `README.md` and `checksums.sha256` are shipped in `/opt
 - **One Rust process, not Python plus a runner.** The previous revision ran a Python Wyoming server
   that shelled out to a Rust `mili-tts` runner. The protocol layer is small enough to live in the
   same process, which removes the Python runtime, the child-process pipe, and about 42 MB of image.
-- **`mili-web` from mili-tts v0.3.1** is the upstream Rust runtime used for inference: it owns the
+- **`mili-web` from mili-tts v0.3.3** is the upstream Rust runtime used for inference: it owns the
   zh/en frontends, `mili-yomi-zh`, the frozen trunk and the FiLM adapter hot-swap. Its `Mili` type
   is `Send + Sync`, so it is shared behind an `Arc` by the worker threads.
 - **`scratch` plus a static binary.** The service never reads a configuration file, never writes

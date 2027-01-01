@@ -2,9 +2,9 @@
 # published multi-architecture image from GitHub Container Registry.
 
 services:
-  chibi-tts-docker:
-    image: ghcr.io/bitxeno/chibi-tts-docker:latest
-    container_name: chibi-tts-docker
+  tiny-tts-docker:
+    image: ghcr.io/bitxeno/tiny-tts-docker:latest
+    container_name: tiny-tts-docker
     restart: unless-stopped
     ports:
       - "${WYOMING_PORT:-10300}:10300"
@@ -18,7 +18,7 @@ services:
       MAX_QUEUE: ${MAX_QUEUE:-8}
       SYNTHESIS_TIMEOUT_SECONDS: ${SYNTHESIS_TIMEOUT_SECONDS:-60}
       WYOMING_ZEROCONF: ${WYOMING_ZEROCONF:-false}
-      WYOMING_ZEROCONF_NAME: ${WYOMING_ZEROCONF_NAME:-chibi-tts-docker}
+      WYOMING_ZEROCONF_NAME: ${WYOMING_ZEROCONF_NAME:-tiny-tts-docker}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     # The service keeps no state on disk: everything it needs is read-only.
     read_only: true
