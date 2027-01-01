@@ -12,15 +12,19 @@ from wyoming.audio import AudioChunk, AudioStart
 from wyoming.error import Error
 from wyoming.info import Info
 
-from maid_wyoming.engine import (
+from chibi_wyoming.engine import (
     SAMPLE_RATE,
+    TRUNK_RELATIVE,
+    YOMI_RELATIVE,
     EngineLoadError,
     SpeechEngine,
+    voice_adapter_relative,
 )
-from maid_wyoming.server import MaidServer
+from chibi_wyoming.server import ChibiServer
 
 from .conftest import (
     MODEL_DIR,
+    RUNNER_BIN,
     audio_from_events,
     describe,
     make_settings,
@@ -29,18 +33,28 @@ from .conftest import (
 
 pytestmark = pytest.mark.integration
 
+VOICES = ("suqing", "linxi", "luchuan")
+
+
+def _assets_ready() -> bool:
+    if not RUNNER_BIN.is_file():
+        return False
+    required = [MODEL_DIR / TRUNK_RELATIVE, MODEL_DIR / YOMI_RELATIVE]
+    required += [MODEL_DIR / voice_adapter_relative(voice) for voice in VOICES]
+    return all(path.is_file() for path in required)
+
 
 @pytest.fixture(scope="module")
 def real_engine() -> SpeechEngine:
-    required = [
-        MODEL_DIR / "en" / "onnx" / "int4.onnx",
-        MODEL_DIR / "zh" / "onnx" / "int4.onnx",
-    ]
-    if not all(path.is_file() for path in required):
-        pytest.skip("run scripts/fetch_model.py to enable real-model tests")
-    engine = SpeechEngine(MODEL_DIR, ("zh", "en"), threads=2)
+    if not _assets_ready():
+        pytest.skip(
+            "run scripts/fetch_model.py and build native/mili-tts-runner to enable "
+            "real-model tests"
+        )
+    engine = SpeechEngine(MODEL_DIR, VOICES, runner_bin=RUNNER_BIN, speed=1.0, seed=42)
     engine.warm_up()
-    return engine
+    yield engine
+    engine.close()
 
 
 def _pcm_array(pcm: bytes) -> np.ndarray:
@@ -64,19 +78,21 @@ def _to_wav(pcm: bytes) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("language", "text"),
+    ("voice", "text"),
     [
-        ("zh", "主人，早上好！今天天气不错。"),
-        ("en", "Good morning, Master. Have a wonderful day."),
+        ("suqing", "主人，早上好！今天天气不错。"),
+        ("linxi", "主人，早上好！今天天气不错。"),
+        ("luchuan", "主人，早上好！今天天气不错。"),
+        ("suqing", "Good morning, Master. Have a wonderful day."),
     ],
 )
 def test_real_model_generates_valid_deterministic_pcm(
-    real_engine: SpeechEngine, language: str, text: str
+    real_engine: SpeechEngine, voice: str, text: str
 ) -> None:
-    first = real_engine.synthesize(language, text)
-    second = real_engine.synthesize(language, text)
+    first = real_engine.synthesize(voice, text)
+    second = real_engine.synthesize(voice, text)
     assert first.sample_rate == 24000
-    assert 0.5 < first.duration_seconds < 15
+    assert 0.3 < first.duration_seconds < 15
     assert len(first.pcm) % 2 == 0
     assert len(first.pcm) == round(first.duration_seconds * 24000) * 2
     assert first.pcm == second.pcm
@@ -86,28 +102,34 @@ def test_real_model_generates_valid_deterministic_pcm(
     assert _rms(first.pcm) > 100
 
 
-def test_missing_model_directory_is_a_clear_startup_error(tmp_path: Path) -> None:
+def test_real_voices_are_distinct(real_engine: SpeechEngine) -> None:
+    text = "主人，早上好！今天天气不错。"
+    outputs = {voice: real_engine.synthesize(voice, text).pcm for voice in VOICES}
+    assert len(set(outputs.values())) == 3
+    assert all(_rms(pcm) > 100 for pcm in outputs.values())
+
+
+def test_missing_model_directory_is_a_clear_startup_error(tmp_path) -> None:
     with pytest.raises(EngineLoadError, match="model directory does not exist"):
-        SpeechEngine(tmp_path / "missing", ("zh",))
+        SpeechEngine(tmp_path / "missing", ("suqing",), runner_bin=RUNNER_BIN)
 
 
 def test_real_wyoming_end_to_end_and_ha_wav_wrapping(
     real_engine: SpeechEngine, tmp_path: Path
 ) -> None:
     async def scenario() -> None:
-        server = MaidServer(make_settings(), real_engine)
+        server = ChibiServer(make_settings(), real_engine)
         await server.start()
         try:
             info = Info.from_event(await describe("127.0.0.1", server.bound_port))
-            assert {voice.name for voice in info.tts[0].voices} == {
-                "maid-k2-3481-zh",
-                "maid-k2-3481-en",
-            }
+            assert {voice.name for voice in info.tts[0].voices} == set(VOICES)
             requests = [
-                ("zh", "maid-k2-3481-zh", "主人，你好！今天想听什么？"),
-                ("en", "maid-k2-3481-en", "Hello, Master! How can I help you today?"),
+                ("suqing", "主人，你好！今天想听什么？"),
+                ("linxi", "主人，你好！今天想听什么？"),
+                ("luchuan", "主人，你好！今天想听什么？"),
+                ("suqing", "Hello, Master! How can I help you today?"),
             ]
-            for language, voice_name, text in requests:
+            for voice_name, text in requests:
                 events = await request_events(
                     "127.0.0.1",
                     server.bound_port,
@@ -123,7 +145,7 @@ def test_real_wyoming_end_to_end_and_ha_wav_wrapping(
 
                 # This is the same PCM-to-WAV wrapping Home Assistant's
                 # Wyoming TTS integration performs after AudioStop.
-                wav_path = tmp_path / f"{language}.wav"
+                wav_path = tmp_path / f"{voice_name}.wav"
                 wav_path.write_bytes(_to_wav(pcm))
                 with wave.open(str(wav_path), "rb") as wav:
                     assert wav.getnchannels() == 1

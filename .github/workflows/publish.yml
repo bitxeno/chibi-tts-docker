@@ -22,7 +22,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  LANGUAGES: zh,en
+  MILI_VOICES: suqing,linxi,luchuan
 
 jobs:
   test:
@@ -54,7 +54,10 @@ jobs:
           key: model-assets-${{ runner.os }}-${{ hashFiles('model-manifest.json') }}
 
       - name: Fetch pinned model assets
-        run: python scripts/fetch_model.py --languages "${LANGUAGES}" --output .cache/model
+        run: python scripts/fetch_model.py --voices "${MILI_VOICES}" --output .cache/model
+
+      - name: Build native mili-tts runner
+        run: cargo build --release --locked --manifest-path native/mili-tts-runner/Cargo.toml
 
       - name: Lint and format check
         run: |
@@ -132,7 +135,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
-            LANGUAGES=${{ env.LANGUAGES }}
+            MILI_VOICES=${{ env.MILI_VOICES }}
           cache-from: type=gha,scope=chibi-tts-docker
           cache-to: type=gha,mode=max,scope=chibi-tts-docker
           provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}

@@ -9,9 +9,8 @@ services:
     ports:
       - "${WYOMING_PORT:-10300}:10300"
     environment:
-      MAID_LANGUAGES: ${MAID_LANGUAGES:-zh,en}
-      DEFAULT_VOICE: ${DEFAULT_VOICE:-maid-k2-3481-zh}
-      ORT_THREADS: ${ORT_THREADS:-2}
+      MILI_VOICES: ${MILI_VOICES:-suqing,linxi,luchuan}
+      DEFAULT_VOICE: ${DEFAULT_VOICE:-suqing}
       TTS_SPEED: ${TTS_SPEED:-1.0}
       TTS_SEED: ${TTS_SEED:-42}
       TTS_MAX_TEXT_CHARS: ${TTS_MAX_TEXT_CHARS:-2000}

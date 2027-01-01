@@ -1,0 +1,24 @@
+[package]
+name = "mili-tts-runner"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Native mili-tts v0.3.1 runner for the chibi-tts-docker Wyoming service"
+publish = false
+
+[[bin]]
+name = "mili-tts-runner"
+path = "src/main.rs"
+
+[dependencies]
+# mili-tts v0.3.1: bilingual zh-en-l1-1 frontends, mili-yomi-zh, frozen trunk
+# and hot-swappable FiLM voice adapters (all Apache-2.0).
+mili-web = { git = "https://github.com/kevinzhow/mili-tts.git", rev = "72c36fb7873e4e01b6928cb77bc3e277a4cde4f3" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"

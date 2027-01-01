@@ -4,13 +4,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from maid_wyoming.voices import (
-    VOICE_IDS,
+from chibi_wyoming.voices import (
+    VOICE_DESCRIPTIONS,
+    VOICE_LANGUAGES,
+    VOICE_NAMES,
     VoiceResolutionError,
-    language_for_voice_id,
     normalize_language,
-    resolve_language,
-    voice_id_for_language,
+    normalize_voice_name,
+    resolve_voice,
 )
 
 
@@ -38,32 +39,47 @@ def test_unknown_language_aliases() -> None:
     assert normalize_language("en-GB") is None
 
 
-def test_voice_id_mapping() -> None:
-    assert voice_id_for_language("zh") == "maid-k2-3481-zh"
-    assert language_for_voice_id("MAID-K2-3481-EN") == "en"
-    assert language_for_voice_id("unknown") is None
+def test_voice_name_normalization() -> None:
+    assert VOICE_NAMES == ("suqing", "linxi", "luchuan")
+    assert normalize_voice_name("SUQING") == "suqing"
+    assert normalize_voice_name(" linxi ") == "linxi"
+    assert normalize_voice_name("unknown") is None
+
+
+def test_every_voice_has_a_description_and_both_languages() -> None:
+    for voice in VOICE_NAMES:
+        assert VOICE_DESCRIPTIONS[voice]
+        assert VOICE_LANGUAGES[voice] == ("zh-CN", "en-US")
 
 
 def test_explicit_name_wins_over_language() -> None:
-    voice = SimpleNamespace(name="maid-k2-3481-en", language="zh-CN", speaker=None)
+    voice = SimpleNamespace(name="linxi", language="zh-CN", speaker=None)
     assert (
-        resolve_language(voice, installed=("zh", "en"), default_language="zh") == "en"
+        resolve_voice(voice, installed=VOICE_NAMES, default_voice="suqing") == "linxi"
     )
 
 
-def test_language_field_routes_when_name_absent() -> None:
+def test_voice_name_is_case_insensitive() -> None:
+    voice = SimpleNamespace(name="LUCHUAN", language=None, speaker=None)
+    assert (
+        resolve_voice(voice, installed=VOICE_NAMES, default_voice="suqing") == "luchuan"
+    )
+
+
+def test_language_field_routes_to_default_voice() -> None:
     voice = SimpleNamespace(name=None, language="en-US", speaker=None)
     assert (
-        resolve_language(voice, installed=("zh", "en"), default_language="zh") == "en"
+        resolve_voice(voice, installed=VOICE_NAMES, default_voice="suqing") == "suqing"
     )
+    assert resolve_voice(voice, installed=VOICE_NAMES, default_voice="linxi") == "linxi"
 
 
 def test_default_routes_without_voice() -> None:
-    assert resolve_language(None, installed=("zh", "en"), default_language="zh") == "zh"
-    empty = SimpleNamespace(name="", language="", speaker="")
     assert (
-        resolve_language(empty, installed=("zh", "en"), default_language="zh") == "zh"
+        resolve_voice(None, installed=VOICE_NAMES, default_voice="suqing") == "suqing"
     )
+    empty = SimpleNamespace(name="", language="", speaker="")
+    assert resolve_voice(empty, installed=VOICE_NAMES, default_voice="linxi") == "linxi"
 
 
 @pytest.mark.parametrize(
@@ -71,32 +87,27 @@ def test_default_routes_without_voice() -> None:
     [
         (
             SimpleNamespace(name="bogus", language=None, speaker=None),
-            ("zh", "en"),
+            VOICE_NAMES,
             "invalid_voice",
         ),
         (
-            SimpleNamespace(name="maid-k2-3481-en", language=None, speaker=None),
-            ("zh",),
+            SimpleNamespace(name="linxi", language=None, speaker=None),
+            ("suqing",),
             "invalid_voice",
         ),
         (
             SimpleNamespace(name=None, language="ja-JP", speaker=None),
-            ("zh", "en"),
-            "invalid_voice",
-        ),
-        (
-            SimpleNamespace(name=None, language="en-US", speaker=None),
-            ("zh",),
+            VOICE_NAMES,
             "invalid_voice",
         ),
         (
             SimpleNamespace(name=None, language=None, speaker="alice"),
-            ("zh", "en"),
+            VOICE_NAMES,
             "unsupported_speaker",
         ),
         (
-            SimpleNamespace(name="maid-k2-3481-zh", language=None, speaker="alice"),
-            ("zh", "en"),
+            SimpleNamespace(name="suqing", language=None, speaker="alice"),
+            VOICE_NAMES,
             "unsupported_speaker",
         ),
     ],
@@ -105,9 +116,13 @@ def test_invalid_or_unavailable_voice_is_rejected(
     voice: object, installed: tuple[str, ...], code: str
 ) -> None:
     with pytest.raises(VoiceResolutionError) as error:
-        resolve_language(voice, installed=installed, default_language="zh")
+        resolve_voice(voice, installed=installed, default_voice="suqing")
     assert error.value.code == code
 
 
-def test_offered_voice_ids_are_stable() -> None:
-    assert VOICE_IDS == {"zh": "maid-k2-3481-zh", "en": "maid-k2-3481-en"}
+def test_unknown_voice_lists_installed_voices_only() -> None:
+    voice = SimpleNamespace(name="bogus", language=None, speaker=None)
+    with pytest.raises(VoiceResolutionError) as error:
+        resolve_voice(voice, installed=("suqing", "linxi"), default_voice="suqing")
+    assert "suqing" in str(error.value) and "linxi" in str(error.value)
+    assert "luchuan" not in str(error.value)

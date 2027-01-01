@@ -1,4 +1,4 @@
-"""Command-line entry point: python -m maid_wyoming."""
+"""Command-line entry point: python -m chibi_wyoming."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .config import ConfigError, load_settings
 from .engine import SpeechEngine
 from .server import serve
 
-LOGGER = logging.getLogger("maid_wyoming")
+LOGGER = logging.getLogger("chibi_wyoming")
 
 
 def main() -> int:
@@ -27,20 +27,19 @@ def main() -> int:
         stream=sys.stderr,
     )
     LOGGER.info(
-        "Starting chibi-tts-docker %s (languages=%s, default=%s, threads=%d, "
+        "Starting chibi-tts-docker %s (voices=%s, default=%s, "
         "concurrency=%d, queue=%d)",
         __version__,
-        ",".join(settings.languages),
+        ",".join(settings.voices),
         settings.default_voice,
-        settings.ort_threads,
         settings.max_concurrency,
         settings.max_queue,
     )
     try:
         engine = SpeechEngine(
             settings.model_dir,
-            settings.languages,
-            threads=settings.ort_threads,
+            settings.voices,
+            runner_bin=settings.runner_bin,
             speed=settings.speed,
             seed=settings.seed,
         )

@@ -8,21 +8,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .voices import VOICE_IDS, language_for_voice_id, voice_id_for_language
+from .voices import VOICE_NAMES
 
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 10300
-DEFAULT_MODEL_DIR = Path("/opt/maid-k2/model")
+DEFAULT_MODEL_DIR = Path("/opt/model")
+DEFAULT_RUNNER_BIN = Path("/opt/app/bin/mili-tts-runner")
 DEFAULT_MAX_TEXT_CHARS = 2000
 DEFAULT_CONCURRENCY = 1
 DEFAULT_MAX_QUEUE = 8
 DEFAULT_TIMEOUT_SECONDS = 60.0
-DEFAULT_ORT_THREADS = 2
 DEFAULT_SPEED = 1.0
 DEFAULT_SEED = 42
 DEFAULT_ZEROCONF_NAME = "chibi-tts-docker"
 
-_SUPPORTED_LANGUAGES = ("zh", "en")
 _ZEROCONF_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 _TRUE = frozenset(("1", "true", "yes", "on"))
 _FALSE = frozenset(("0", "false", "no", "off"))
@@ -39,9 +38,9 @@ class Settings:
     host: str
     port: int
     model_dir: Path
-    languages: tuple[str, ...]
-    default_language: str
-    ort_threads: int
+    runner_bin: Path
+    voices: tuple[str, ...]
+    default_voice: str
     speed: float
     seed: int
     max_text_chars: int
@@ -52,10 +51,6 @@ class Settings:
     zeroconf_name: str
     zeroconf_host: str | None
     log_level: str
-
-    @property
-    def default_voice(self) -> str:
-        return voice_id_for_language(self.default_language)
 
 
 def _get(env: Mapping[str, str], name: str, default: str) -> str:
@@ -99,38 +94,38 @@ def _parse_bool(env: Mapping[str, str], name: str, default: bool) -> bool:
     raise ConfigError(f"{name} must be true or false, got {raw!r}")
 
 
-def _parse_languages(env: Mapping[str, str]) -> tuple[str, ...]:
-    raw = env.get("MAID_LANGUAGES", "zh,en")
+def _parse_voices(env: Mapping[str, str]) -> tuple[str, ...]:
+    raw = env.get("MILI_VOICES", ",".join(VOICE_NAMES))
     parts = [part.strip().lower() for part in raw.split(",")]
-    if not parts or any(part not in _SUPPORTED_LANGUAGES for part in parts):
+    if not parts or any(part not in VOICE_NAMES for part in parts):
         raise ConfigError(
-            f"MAID_LANGUAGES must be a comma-separated subset of "
-            f"{','.join(_SUPPORTED_LANGUAGES)}, got {raw!r}"
+            f"MILI_VOICES must be a comma-separated subset of "
+            f"{','.join(VOICE_NAMES)}, got {raw!r}"
         )
     # Preserve order while removing duplicates.
-    languages = tuple(dict.fromkeys(parts))
-    if not languages:
-        raise ConfigError("MAID_LANGUAGES must contain at least one language")
-    return languages
+    voices = tuple(dict.fromkeys(parts))
+    if not voices:
+        raise ConfigError("MILI_VOICES must contain at least one voice")
+    return voices
 
 
-def _parse_default_language(env: Mapping[str, str], languages: tuple[str, ...]) -> str:
+def _parse_default_voice(env: Mapping[str, str], voices: tuple[str, ...]) -> str:
     raw = env.get("DEFAULT_VOICE", "").strip()
     if raw:
-        language = language_for_voice_id(raw)
-        if language is None:
+        selected = raw.lower()
+        if selected not in VOICE_NAMES:
             raise ConfigError(
-                f"DEFAULT_VOICE must be one of {', '.join(VOICE_IDS.values())}, got {raw!r}"
+                f"DEFAULT_VOICE must be one of {', '.join(VOICE_NAMES)}, got {raw!r}"
             )
-        if language not in languages:
+        if selected not in voices:
             raise ConfigError(
-                f"DEFAULT_VOICE {raw!r} selects a language not present in "
-                f"MAID_LANGUAGES={','.join(languages)}"
+                f"DEFAULT_VOICE {raw!r} is not present in "
+                f"MILI_VOICES={','.join(voices)}"
             )
-        return language
-    # No explicit default: prefer Mandarin, matching the documented image
-    # default, but allow an English-only build to work without extra settings.
-    return "zh" if "zh" in languages else languages[0]
+        return selected
+    # No explicit default: the first voice in MILI_VOICES is the default,
+    # so an ordered list doubles as the default-voice switch.
+    return voices[0]
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -143,7 +138,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         raise ConfigError("WYOMING_HOST must be a non-empty hostname or IP address")
 
     port = _parse_int(source, "WYOMING_PORT", DEFAULT_PORT, 1, 65535)
-    threads = _parse_int(source, "ORT_THREADS", DEFAULT_ORT_THREADS, 1, 64)
     seed = _parse_int(source, "TTS_SEED", DEFAULT_SEED, 0, 2**31 - 1)
     max_chars = _parse_int(
         source, "TTS_MAX_TEXT_CHARS", DEFAULT_MAX_TEXT_CHARS, 1, 100_000
@@ -155,8 +149,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     )
     speed = _parse_float(source, "TTS_SPEED", DEFAULT_SPEED, 0.5, 2.0)
 
-    languages = _parse_languages(source)
-    default_language = _parse_default_language(source, languages)
+    voices = _parse_voices(source)
+    default_voice = _parse_default_voice(source, voices)
 
     zeroconf = _parse_bool(source, "WYOMING_ZEROCONF", False)
     zeroconf_name = _get(source, "WYOMING_ZEROCONF_NAME", DEFAULT_ZEROCONF_NAME).strip()
@@ -175,16 +169,19 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         )
 
     model_dir = Path(
-        _get(source, "MAID_MODEL_DIR", str(DEFAULT_MODEL_DIR))
+        _get(source, "MILI_MODEL_DIR", str(DEFAULT_MODEL_DIR))
+    ).expanduser()
+    runner_bin = Path(
+        _get(source, "MILI_RUNNER_BIN", str(DEFAULT_RUNNER_BIN))
     ).expanduser()
 
     return Settings(
         host=host,
         port=port,
         model_dir=model_dir,
-        languages=languages,
-        default_language=default_language,
-        ort_threads=threads,
+        runner_bin=runner_bin,
+        voices=voices,
+        default_voice=default_voice,
         speed=speed,
         seed=seed,
         max_text_chars=max_chars,

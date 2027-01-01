@@ -1,4 +1,10 @@
-"""Voice identifiers, language tags, and request routing."""
+"""mili-tts voice catalogue and Wyoming voice request routing.
+
+The mili-tts v0.3.1 bilingual model is one frozen ``zh-en-l1-1`` trunk with a
+126 KiB FiLM voice adapter (``.film.gguf``) per voice. Every voice speaks both
+Mandarin (``zh-CN``) and US English (``en-US``); switching voice means choosing
+one of the installed adapters.
+"""
 
 from __future__ import annotations
 
@@ -6,14 +12,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-VOICE_IDS = {"zh": "maid-k2-3481-zh", "en": "maid-k2-3481-en"}
-LANGUAGE_TAGS = {"zh": "zh-CN", "en": "en-US"}
+VOICE_NAMES = ("suqing", "linxi", "luchuan")
 VOICE_DESCRIPTIONS = {
-    "zh": "普通话 · Maid K2-3481 · INT4",
-    "en": "US English · Maid K2-3481 · INT4",
+    "suqing": "苏晴 · warm female Mandarin/English voice · mili-tts Q8_0",
+    "linxi": "林溪 · expressive female Mandarin/English voice · mili-tts Q8_0",
+    "luchuan": "陆川 · clear male Mandarin/English voice · mili-tts Q8_0",
 }
+VOICE_LANGUAGES = {voice: ("zh-CN", "en-US") for voice in VOICE_NAMES}
 
-_NAMES = {value: language for language, value in VOICE_IDS.items()}
 _LANGUAGE_ALIASES = {
     "zh": "zh",
     "zh-cn": "zh",
@@ -42,28 +48,27 @@ class VoiceResolutionError(ValueError):
         self.code = code
 
 
-def voice_id_for_language(language: str) -> str:
-    return VOICE_IDS[language]
-
-
-def language_for_voice_id(voice_id: str) -> str | None:
-    return _NAMES.get(voice_id.strip().lower())
+def normalize_voice_name(name: str) -> str | None:
+    candidate = name.strip().lower()
+    return candidate if candidate in VOICE_NAMES else None
 
 
 def normalize_language(language: str) -> str | None:
     return _LANGUAGE_ALIASES.get(language.strip().lower().replace("_", "-"))
 
 
-def resolve_language(
+def resolve_voice(
     voice: VoiceRequest | Any | None,
     *,
     installed: Iterable[str],
-    default_language: str,
+    default_voice: str,
 ) -> str:
-    """Resolve a request to an installed model.
+    """Resolve a request to an installed voice adapter name.
 
     Voice name has priority, then language, then the configured default. An
     explicitly requested but unavailable value never silently falls back.
+    Because every installed mili-tts voice is bilingual, a language-only
+    request selects the configured default voice.
     """
 
     available = set(installed)
@@ -78,11 +83,9 @@ def resolve_language(
         )
 
     if name not in (None, ""):
-        selected = language_for_voice_id(str(name))
+        selected = normalize_voice_name(str(name))
         if selected is None:
-            offered = ", ".join(
-                VOICE_IDS[lang] for lang in VOICE_IDS if lang in available
-            )
+            offered = ", ".join(v for v in VOICE_NAMES if v in available)
             raise VoiceResolutionError(
                 f"Unknown voice {name!r}. Available voices: {offered}."
             )
@@ -93,20 +96,18 @@ def resolve_language(
         return selected
 
     if language not in (None, ""):
-        selected = normalize_language(str(language))
-        if selected is None:
+        selected_language = normalize_language(str(language))
+        if selected_language is None:
             raise VoiceResolutionError(
                 f"Unsupported language {language!r}. Supported languages: zh-CN, en-US."
             )
-        if selected not in available:
+        if default_voice not in available:
             raise VoiceResolutionError(
-                f"Language {language!r} is not installed in this image."
+                f"Default voice {default_voice!r} is not installed."
             )
-        return selected
+        return default_voice
 
-    if default_language not in available:
+    if default_voice not in available:
         # load_settings validates this; keep the guard for direct callers.
-        raise VoiceResolutionError(
-            f"Default language {default_language!r} is not installed."
-        )
-    return default_language
+        raise VoiceResolutionError(f"Default voice {default_voice!r} is not installed.")
+    return default_voice

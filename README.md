@@ -2,15 +2,17 @@
 
 Offline text-to-speech service for [Home Assistant](https://www.home-assistant.io/) using the
 [Wyoming protocol](https://github.com/rhasspy/wyoming), running
-[`uezo/maid-k2-3481-tiny-voca`](https://huggingface.co/uezo/maid-k2-3481-tiny-voca)
-on CPU with ONNX Runtime.
+[`kevinzhow/mili-tts`](https://huggingface.co/kevinzhow/mili-tts) `v0.3.1` on CPU with its native
+Rust/GGUF runtime.
 
-- **Voices**: `maid-k2-3481-zh` (普通话, `zh-CN`) and `maid-k2-3481-en` (US English, `en-US`)
+- **Voices**: `suqing` (苏晴, female), `linxi` (林溪, female) and `luchuan` (陆川, male) — all
+  bilingual (`zh-CN`, `en-US`) from one frozen `zh-en-l1-1` trunk plus a 126 KiB FiLM voice
+  adapter (`.film.gguf`) per voice
 - **Audio**: 24 kHz, 16-bit signed PCM, mono, sent as Wyoming `audio-chunk` events
-- **Runtime**: Python 3.11 + ONNX Runtime 1.30 CPU, INT4 weights, no PyTorch, no GPU, no FFmpeg
+- **Runtime**: native Rust `mili-tts` runtime (zh/en frontends, `mili-yomi-zh`, GGUF Q8_0), Python
+  3.11 only for the Wyoming protocol layer; no PyTorch, no ONNX Runtime, no GPU, no FFmpeg
 - **Offline**: model files are SHA-256 verified at build time and baked into the image; the
   container makes no outbound network calls at runtime
-- **Image size**: **88.7 MB** (bilingual `zh,en`, linux/arm64 measured); English-only build 83.9 MB
 
 ## Quick start
 
@@ -33,6 +35,37 @@ docker run -d --name chibi-tts-docker --restart unless-stopped \
 
 The service listens on TCP `10300`. The container runs as UID/GID `10001` and needs no writable
 volume.
+
+## Voice switching
+
+Every voice is a 126 KiB FiLM adapter loaded over the same frozen trunk. Pick a voice per request
+with the Wyoming `voice.name` field, or change the default for all requests:
+
+```yaml
+action: tts.speak
+target:
+  entity_id: tts.chibi_tts
+data:
+  media_player_entity_id: media_player.living_room
+  message: "主人，早上好！今天天气不错。"
+  cache: true
+  options:
+    voice: linxi        # suqing (default) | linxi | luchuan
+```
+
+| Setting | Where | Default | Purpose |
+|---|---|---|---|
+| `MILI_VOICES` | environment / build arg | `suqing,linxi,luchuan` | Voices baked into the image and offered in `describe`; order sets the default when `DEFAULT_VOICE` is unset |
+| `DEFAULT_VOICE` | environment | first of `MILI_VOICES` (`suqing`) | Voice used when a request carries no voice or language |
+| `voice.name` | Wyoming request | — | Per-request voice switch (`suqing`, `linxi`, `luchuan`; case-insensitive) |
+
+All three voices are bilingual, so a language-only request (`voice.language: zh-CN` or `en-US`)
+selects the default voice. Explicitly requesting an unavailable voice name is an error, never a
+silent fallback. Switch only some voices at build time, for example:
+
+```sh
+docker build --build-arg MILI_VOICES=suqing,linxi -t chibi-tts-docker:two-voices .
+```
 
 ## Published GHCR image
 
@@ -63,27 +96,11 @@ changed later under the package settings on GitHub.
 
 1. **Settings → Devices & services → Add integration → Wyoming Protocol**
 2. Enter the Docker host's IP address and port `10300`.
-3. Home Assistant discovers a TTS entity named **chibi-tts** with two voices.
+3. Home Assistant discovers a TTS entity named **chibi-tts** with three voices: `suqing`,
+   `linxi`, and `luchuan`.
 
-Use it in an Assist pipeline, or call it from an automation:
-
-```yaml
-action: tts.speak
-target:
-  entity_id: tts.chibi_tts   # check the actual entity id after adding
-data:
-  media_player_entity_id: media_player.living_room
-  message: "主人，早上好！今天天气不错。"
-  cache: true
-  options:
-    voice: maid-k2-3481-zh
-```
-
-> **Always set `options.voice`** (or select a voice in the Assist pipeline). The current Home
-> Assistant Wyoming TTS client sends only `Synthesize(text, voice.name)`; it does **not** forward
-> the `language` argument. When no voice is chosen, this service falls back to `DEFAULT_VOICE`
-> (default `maid-k2-3481-zh`), so English text without an explicit English voice would be read
-> with the Mandarin model.
+Use it in an Assist pipeline, or call it from an automation (see [Voice switching](#voice-switching)
+for per-request `options.voice` selection).
 
 ### Optional mDNS auto-discovery
 
@@ -104,40 +121,29 @@ docker run -d --name chibi-tts-docker --network host --restart unless-stopped \
 
 | Variable | Default | Description |
 |---|---|---|
-| `MAID_LANGUAGES` | `zh,en` | Languages baked into the image. Must match the `LANGUAGES` **build arg**. |
-| `DEFAULT_VOICE` | `maid-k2-3481-zh` | Voice used when a request carries no voice/language. Falls back to the first installed language if unset. |
+| `MILI_VOICES` | `suqing,linxi,luchuan` | Voices baked into the image. Must match the `MILI_VOICES` **build arg**. Order defines the implicit default voice. |
+| `DEFAULT_VOICE` | first of `MILI_VOICES` (`suqing`) | Voice used when a request carries no voice/language. Must be one of `MILI_VOICES`. |
+| `MILI_MODEL_DIR` | `/opt/model` | Directory holding the pinned model assets. |
+| `MILI_RUNNER_BIN` | `/opt/app/bin/mili-tts-runner` | Path to the native mili-tts runner built from `native/mili-tts-runner`. |
 | `WYOMING_HOST` / `WYOMING_PORT` | `0.0.0.0` / `10300` | Listen address inside the container. |
-| `ORT_THREADS` | `2` | ONNX Runtime intra-op CPU threads. |
-| `TTS_SPEED` | `1.0` | Speaking rate, `0.5`–`2.0`. |
+| `TTS_SPEED` | `1.0` | Speaking-rate multiplier over mili-tts's calibrated per-language pace (`zh` 0.98, `en` 0.92, `cs` 0.95), 0.5–2.0. |
 | `TTS_SEED` | `42` | Noise seed for reproducible audio. |
 | `TTS_MAX_TEXT_CHARS` | `2000` | Requests above this length are rejected with `text_too_long`. |
 | `MAX_CONCURRENCY` | `1` | Number of inference worker threads. |
 | `MAX_QUEUE` | `8` | Additional requests allowed to wait; beyond `MAX_CONCURRENCY + MAX_QUEUE` the service returns a `busy` error. |
-| `SYNTHESIS_TIMEOUT_SECONDS` | `60` | Per-request time limit (`timeout` error; a running ONNX call cannot be interrupted mid-kernel). |
+| `SYNTHESIS_TIMEOUT_SECONDS` | `60` | Per-request time limit (`timeout` error; a running native call cannot be interrupted mid-kernel). |
 | `WYOMING_ZEROCONF` | `false` | Register `_wyoming._tcp.local.` for auto-discovery. |
 | `WYOMING_ZEROCONF_NAME` | `chibi-tts-docker` | mDNS instance label (letters, digits, hyphens). |
 | `WYOMING_ZEROCONF_HOST` | auto-detected | IPv4 address to advertise. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`. Request text is never logged. |
-
-### Smaller single-language images
-
-Models are baked at build time, so choose languages with a build argument:
-
-```sh
-docker build --build-arg LANGUAGES=zh -t chibi-tts-docker:0.1.0-zh .
-docker build --build-arg LANGUAGES=en -t chibi-tts-docker:0.1.0-en .
-```
-
-Measured on linux/arm64: bilingual 88.7 MB, English-only 83.9 MB. The Compose file always deploys
-the published bilingual `latest` image. Single-language builds are local images; run them with
-`docker run` using the local tag above (or a Compose override).
 
 For a faster/alternative model download, pass `--build-arg MODEL_ENDPOINT=https://hf-mirror.com`
 (or set `MODEL_ENDPOINT`). Files are always verified against the pinned SHA-256 manifest.
 
 ## Protocol behaviour
 
-- `describe` → `info` with one installed `tts` program, two installed voices, and
+- `describe` → `info` with one installed `tts` program, the installed voices (one per
+  `MILI_VOICES` entry, in order; each advertising `zh-CN` and `en-US`), and
   `supports_synthesize_streaming: false`.
 - `synthesize` → `audio-start`, one or more `audio-chunk` events (≤ 4096 PCM bytes each), `audio-stop`.
   Plain text only; SSML is rejected with `unsupported_text_format`.
@@ -153,17 +159,13 @@ is included in the image.
 
 ## Limitations
 
-- **No Japanese** and no other languages: this repository targets only the English and Mandarin
-  Tiny Voca models. The Japanese K2-3481 release is a different runtime/model.
+- **No Japanese** and no other languages: this repository targets the mili-tts v0.3.1 ZH-EN
+  bilingual model.
 - **No input streaming** (`supports_synthesize_streaming` is `false`); audio is generated first and
-  then sent in chunks. On the measured arm64 host synthesis is far faster than real time, so this
-  was not needed.
-- **CPU INT4 only.** No GPU execution providers. INT4 is the smallest published export; INT8/FP32
-  could be added by extending the manifest and loader.
-- **No SSML**, no per-request speed/seed options (set them via environment), no speaker selection
-  (each language has a single voice), no server-side cache (Home Assistant caches TTS output).
-- The Mandarin model reads embedded Latin words through a bundled dictionary; long English
-  sentences should use the English voice.
+  then sent in chunks.
+- **CPU only.** No GPU execution providers.
+- **No SSML**, no per-request speed/seed options (set them via environment). Each voice is a FiLM
+  adapter, so voice selection is a sub-millisecond adapter switch.
 - Not tested inside a full Home Assistant instance in this workspace. Compatibility was validated
   against the official `wyoming` 1.12.0 client/server types and the PCM→WAV behaviour of Home
   Assistant's current `components/wyoming/tts.py`.
@@ -173,59 +175,67 @@ is included in the image.
 ```sh
 python3.11 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-python scripts/fetch_model.py --languages zh,en   # -> .cache/model (18.9 MB, SHA-256 verified)
-pytest                                            # 76 tests, including real-model integration tests
+python scripts/fetch_model.py --voices suqing,linxi,luchuan   # -> .cache/model (~8.5 MB, SHA-256 verified)
+cargo build --release --locked --manifest-path native/mili-tts-runner/Cargo.toml
+pytest                                                         # 80 tests, including real-model integration tests
 ruff check src tests scripts
 ```
 
 Run locally without Docker:
 
 ```sh
-MAID_MODEL_DIR=.cache/model PYTHONPATH=src python -m maid_wyoming
+MILI_MODEL_DIR=.cache/model \
+MILI_RUNNER_BIN=native/mili-tts-runner/target/release/mili-tts-runner \
+PYTHONPATH=src python -m chibi_wyoming
 ```
 
-Tests cover config validation, voice routing, `describe`/`synthesize` event sequences, error codes,
-bounded queue/busy/timeout behaviour, health probe, manifest integrity, and real bilingual
-inference. `tests/test_integration.py` is skipped automatically when model assets are absent.
+Tests cover config validation, voice routing (including per-request voice switching), `describe`/
+`synthesize` event sequences, error codes, bounded queue/busy/timeout behaviour, health probe,
+manifest integrity, and real bilingual inference for all three voices.
+`tests/test_integration.py` is skipped automatically when model assets or the native runner are
+absent.
 
 ## Image design
 
-- Stage 1 (`python-runtime`): installs the fully pinned binary-only dependency closure into
+- Stage 1 (`runner-build`): compiles `native/mili-tts-runner` (Rust, release, LTO) from the pinned
+  mili-tts v0.3.1 crates. The binary embeds the zh/en frontends and `mili-yomi-zh` loader, reads the
+  GGUF trunk and FiLM voice adapters, and serves JSON-line requests over stdin/stdout.
+- Stage 2 (`python-runtime`): installs the fully pinned binary-only dependency closure into
   `python:3.11-slim-bookworm` (multi-arch digest pinned), then removes pip, setuptools, wheel,
   headers, test suites, static libraries and bytecode caches.
-- Stage 2 (`model-assets`): runs `scripts/fetch_model.py` to download the exact pinned commit
-  `87afe045b02750fa9777017bde74c116b662bf03`, verifying every file's size and SHA-256.
-- Stage 3 (`runtime`): copies the merged Python filesystem into `scratch` (so deleted bytes are not
-  left behind as layers), plus `/opt/model` (11 MB compressed) and the ~10 KB application package.
-  Result: one 77.8 MB runtime layer + model layer + app layer, no package manager, no compiler, no
-  PyTorch, no FFmpeg, no shell tooling needed by the service.
+- Stage 3 (`model-assets`): runs `scripts/fetch_model.py` to download the exact pinned HF
+  revision `0ec52ade9702862e980d4bb3e08169532c56e899`, verifying every file's size and SHA-256.
+- Stage 4 (`runtime`): copies the merged Python filesystem into `scratch` (so deleted bytes are not
+  left behind as layers), the native runner, `/opt/model` (trunk + voice adapters + yomi) and the
+  ~30 KB application package. No package manager, no compiler, no PyTorch, no ONNX Runtime, no
+  FFmpeg.
 
-Model weights and bundled dictionaries are Apache-2.0 from `uezo/maid-k2-3481-tiny-voca`; the
-upstream `LICENSE`, `NOTICE` and third-party licence files are shipped in `/opt/model`.
+Model weights, frontends and bundled dictionaries are Apache-2.0 from
+`kevinzhow/mili-tts` v0.3.1; its `LICENSE`, `NOTICE`, `README.md` and `checksums.sha256` are
+shipped in `/opt/model`.
 
-## Verification summary (linux/arm64, Apple Silicon host)
+## Verification summary (local arm64, Apple Silicon host)
 
 | Check | Result |
 |---|---|
-| `pytest` | 76 passed (incl. 5 real-model integration tests) |
+| `pytest` | 80 passed (incl. 8 real-model integration tests) |
 | `ruff check` / `ruff format` | clean |
-| Image size (bilingual) | 88,737,018 bytes (88.7 MB) |
-| Container, read-only root + tmpfs + cap-drop ALL | healthy, UID/GID 10001 |
-| `docker compose` local build | healthy, protocol smoke test passed |
-| Offline run (`--network none`) | describe + synthesize succeeded |
-| `describe` | 1 program, voices `maid-k2-3481-zh` / `maid-k2-3481-en`, streaming false |
-| Real synthesis in container | zh 3.97 s audio in 78 ms (RTF 0.02), en 3.21 s in 34 ms (RTF 0.01) |
+| Docker image (all voices, linux/arm64, local build) | built, healthy as UID 10001 with read-only root |
+| Image size (all voices) | 54.6 MB |
+| `describe` | 1 program, voices `suqing` / `linxi` / `luchuan`, streaming false |
+| Real synthesis | zh + en text through all three voices, 24 kHz mono, deterministic for fixed seed |
+| Voice switching | per-request `voice.name` selects a distinct PCM output for each of the three voices |
 | Error handling | unknown voice → `invalid_voice`; SSML → `unsupported_text_format`; empty/too long text → protocol errors |
-| English-only build arg | built, 83.9 MB |
-| amd64 build | supported by the pinned multi-arch base and wheels; not built on this arm64-only host |
 
 ## Development plan / decision notes
 
-See the Timeline tree for the implementation plan. Key decisions:
-
-- **Python + ONNX Runtime** was chosen over Rust [`pykeio/ort`](https://github.com/pykeio/ort):
-  `ort` can run this model (verified numerically against Python ORT), and a native binary would cut
-  the image to roughly 60–70 MB, but it would require porting the English `dizione` G2P model and
-  the Mandarin pinyin/sandhi front ends to Rust. That is not worth it when the Python image already
-  fits in < 90 MB.
-- **chibi-runtime** cannot run this model: it only executes chibi-tts Japanese GGUF models.
+- **mili-tts v0.3.1 is GGUF, not ONNX.** The published weights are the frozen `zh-en-l1-1` trunk
+  plus 126 KiB `.film.gguf` FiLM voice adapters, with a pure-Rust zh/en frontend and optional
+  `mili-yomi-zh` polyphone model. They are consumed through the upstream Rust runtime
+  (`mili-web` from the mili-tts v0.3.1 repository) wrapped in a small native runner binary
+  (`native/mili-tts-runner`) driven by the Python Wyoming service.
+- **Voice switching is a FiLM adapter switch.** All three adapters load at startup and
+  `voice.name` selects one per request; no trunk reload. `MILI_VOICES` limits which adapters are
+  baked in, `DEFAULT_VOICE` sets the default.
+- The Python implementation in the mili-tts repository (PyTorch, `mili_tts.mili_tts_zh`) is for
+  training and checkpoints, not for the published GGUF weights, so it is not used at runtime.

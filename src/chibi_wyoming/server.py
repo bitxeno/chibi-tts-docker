@@ -27,16 +27,15 @@ from .engine import (
     SpeechEngine,
 )
 from .voices import (
-    LANGUAGE_TAGS,
     VOICE_DESCRIPTIONS,
-    VOICE_IDS,
+    VOICE_LANGUAGES,
     VoiceResolutionError,
-    resolve_language,
+    resolve_voice,
 )
 
 LOGGER = logging.getLogger(__name__)
 PROGRAM_NAME = "chibi-tts"
-MODEL_URL = "https://huggingface.co/uezo/maid-k2-3481-tiny-voca"
+MODEL_URL = "https://huggingface.co/kevinzhow/mili-tts"
 AUDIO_CHUNK_BYTES = 4096
 
 
@@ -50,20 +49,20 @@ class SynthesisError(Exception):
 
 
 def build_info(settings: Settings) -> Info:
-    """Build the Wyoming Info response for the languages baked in the image."""
+    """Build the Wyoming Info response for the voices baked in the image."""
 
-    attribution = Attribution(name="uezo", url=MODEL_URL)
+    attribution = Attribution(name="kevinzhow", url=MODEL_URL)
     voices = [
         TtsVoice(
-            name=VOICE_IDS[language],
+            name=voice,
             attribution=attribution,
             installed=True,
-            description=VOICE_DESCRIPTIONS[language],
+            description=VOICE_DESCRIPTIONS[voice],
             version=__version__,
-            languages=[LANGUAGE_TAGS[language]],
+            languages=list(VOICE_LANGUAGES[voice]),
             speakers=None,
         )
-        for language in settings.languages
+        for voice in settings.voices
     ]
     program = TtsProgram(
         name=PROGRAM_NAME,
@@ -71,7 +70,7 @@ def build_info(settings: Settings) -> Info:
         installed=True,
         description=(
             "Offline neural speech synthesis for Home Assistant "
-            "(ONNX Runtime CPU, INT4)"
+            "(mili-tts, Rust + GGUF, CPU)"
         ),
         version=__version__,
         voices=voices,
@@ -89,7 +88,7 @@ class SynthesisService:
         self.info = build_info(settings)
         self._executor = ThreadPoolExecutor(
             max_workers=settings.max_concurrency,
-            thread_name_prefix="maid-tts",
+            thread_name_prefix="mili-tts",
         )
         self._pending = 0
         self._capacity = settings.max_concurrency + settings.max_queue
@@ -102,7 +101,7 @@ class SynthesisService:
         if not future.cancelled():
             future.exception()
 
-    async def synthesize(self, language: str, text: str) -> Any:
+    async def synthesize(self, voice: str, text: str) -> Any:
         if self._closing:
             raise SynthesisError(
                 "service_unavailable", "The speech service is shutting down."
@@ -127,7 +126,7 @@ class SynthesisService:
         self._pending += 1
         try:
             future = loop.run_in_executor(
-                self._executor, self.engine.synthesize, language, text
+                self._executor, self.engine.synthesize, voice, text
             )
         except Exception:
             self._pending -= 1
@@ -144,14 +143,14 @@ class SynthesisService:
             LOGGER.warning(
                 "Synthesis timed out after %.1fs (voice=%s, chars=%d)",
                 self.settings.synthesis_timeout,
-                VOICE_IDS[language],
+                voice,
                 len(text),
             )
             raise SynthesisError(
                 "timeout", "Speech synthesis exceeded the time limit."
             ) from exc
         except InvalidTextError as exc:
-            LOGGER.info("Text rejected by %s front end (chars=%d)", language, len(text))
+            LOGGER.info("Text rejected by %s front end (chars=%d)", voice, len(text))
             raise SynthesisError(
                 "invalid_text",
                 "The text contains nothing pronounceable by the selected voice.",
@@ -159,7 +158,7 @@ class SynthesisService:
         except EngineFailureError as exc:
             LOGGER.exception(
                 "Speech engine failed (voice=%s, chars=%d)",
-                VOICE_IDS[language],
+                voice,
                 len(text),
             )
             raise SynthesisError(
@@ -171,7 +170,7 @@ class SynthesisService:
         except Exception as exc:
             LOGGER.exception(
                 "Unexpected speech engine error (voice=%s, chars=%d)",
-                VOICE_IDS[language],
+                voice,
                 len(text),
             )
             raise SynthesisError(
@@ -181,7 +180,7 @@ class SynthesisService:
         elapsed_ms = (time.monotonic() - started) * 1000
         LOGGER.info(
             "Synthesized voice=%s chars=%d audio=%.2fs in %.0f ms",
-            VOICE_IDS[language],
+            voice,
             len(text),
             result.duration_seconds,
             elapsed_ms,
@@ -191,9 +190,12 @@ class SynthesisService:
     def close(self) -> None:
         self._closing = True
         self._executor.shutdown(wait=True, cancel_futures=True)
+        close = getattr(self.engine, "close", None)
+        if callable(close):
+            close()
 
 
-class MaidEventHandler(AsyncEventHandler):
+class ChibiEventHandler(AsyncEventHandler):
     """Handle describe and synthesize events for one TCP connection."""
 
     def __init__(
@@ -230,14 +232,14 @@ class MaidEventHandler(AsyncEventHandler):
                     "Only plain text synthesis is supported; SSML is not supported.",
                 )
             try:
-                language = resolve_language(
+                voice = resolve_voice(
                     request.voice,
-                    installed=settings.languages,
-                    default_language=settings.default_language,
+                    installed=settings.voices,
+                    default_voice=settings.default_voice,
                 )
             except VoiceResolutionError as exc:
                 raise SynthesisError(exc.code, str(exc)) from exc
-            result = await self._service.synthesize(language, request.text)
+            result = await self._service.synthesize(voice, request.text)
         except SynthesisError as exc:
             if exc.code not in {"invalid_text", "invalid_request", "timeout"}:
                 LOGGER.info(
@@ -341,7 +343,7 @@ class MdnsAdvertiser:
             self._info = None
 
 
-class MaidServer:
+class ChibiServer:
     """Lifecycle wrapper used by the CLI and integration tests."""
 
     def __init__(self, settings: Settings, engine: Any) -> None:
@@ -364,8 +366,8 @@ class MaidServer:
 
         def factory(
             reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-        ) -> MaidEventHandler:
-            return MaidEventHandler(reader, writer, self.service)
+        ) -> ChibiEventHandler:
+            return ChibiEventHandler(reader, writer, self.service)
 
         await self._server.start(factory)
         self._started = True
@@ -400,7 +402,7 @@ class MaidServer:
 async def serve(settings: Settings, engine: SpeechEngine) -> None:
     """Run until SIGTERM/SIGINT, then shut down gracefully."""
 
-    server = MaidServer(settings, engine)
+    server = ChibiServer(settings, engine)
     stop_requested = asyncio.Event()
     loop = asyncio.get_running_loop()
     signal_numbers = (signal.SIGINT, signal.SIGTERM)

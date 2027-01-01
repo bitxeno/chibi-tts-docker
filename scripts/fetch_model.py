@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-ALL_LANGUAGES = ("zh", "en")
+ALL_VOICES = ("suqing", "linxi", "luchuan")
 CHUNK_SIZE = 1024 * 1024
 DEFAULT_ENDPOINT = "https://huggingface.co"
 
@@ -94,9 +94,9 @@ def _download(url: str, destination: Path, expected_size: int) -> None:
 
 
 def select_files(
-    files: Iterable[dict[str, Any]], languages: Iterable[str]
+    files: Iterable[dict[str, Any]], voices: Iterable[str]
 ) -> list[dict[str, Any]]:
-    wanted = set(languages) | {"common"}
+    wanted = set(voices) | {"common"}
     selected = [entry for entry in files if wanted.intersection(entry["groups"])]
     for entry in selected:
         if (
@@ -114,20 +114,20 @@ def select_files(
 def fetch(
     manifest_path: Path,
     output: Path,
-    languages: tuple[str, ...],
+    voices: tuple[str, ...],
     *,
     endpoint: str = DEFAULT_ENDPOINT,
     verbose: bool = False,
 ) -> dict[str, int]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("format") != 1:
+    if manifest.get("format") not in (1, 2):
         raise FetchError(f"unsupported manifest format: {manifest.get('format')!r}")
     repository = manifest["repository"]
     revision = manifest["revision"]
     if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
         raise FetchError(f"manifest revision must be a full commit hash: {revision!r}")
 
-    selected = select_files(manifest["files"], languages)
+    selected = select_files(manifest["files"], voices)
     output.mkdir(parents=True, exist_ok=True)
     verified = downloaded = 0
     total_bytes = 0
@@ -169,13 +169,13 @@ def fetch(
     }
 
 
-def _parse_languages(raw: str) -> tuple[str, ...]:
-    languages = tuple(dict.fromkeys(part.strip().lower() for part in raw.split(",")))
-    if not languages or any(language not in ALL_LANGUAGES for language in languages):
+def _parse_voices(raw: str) -> tuple[str, ...]:
+    voices = tuple(dict.fromkeys(part.strip().lower() for part in raw.split(",")))
+    if not voices or any(voice not in ALL_VOICES for voice in voices):
         raise argparse.ArgumentTypeError(
-            f"expected a comma-separated subset of {','.join(ALL_LANGUAGES)}, got {raw!r}"
+            f"expected a comma-separated subset of {','.join(ALL_VOICES)}, got {raw!r}"
         )
-    return languages
+    return voices
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -194,10 +194,10 @@ def main(argv: list[str] | None = None) -> int:
         help="asset directory (default: %(default)s)",
     )
     parser.add_argument(
-        "--languages",
-        type=_parse_languages,
-        default=("zh", "en"),
-        help="comma-separated language models to fetch (default: zh,en)",
+        "--voices",
+        type=_parse_voices,
+        default=ALL_VOICES,
+        help="comma-separated voice models to fetch (default: suqing,linxi,luchuan)",
     )
     parser.add_argument(
         "--endpoint",
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         stats = fetch(
             args.manifest,
             args.output,
-            args.languages,
+            args.voices,
             endpoint=args.endpoint,
             verbose=args.verbose,
         )

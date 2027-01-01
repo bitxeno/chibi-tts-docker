@@ -9,8 +9,8 @@ from wyoming.error import Error
 from wyoming.event import Event
 from wyoming.info import Describe, Info
 
-from maid_wyoming.engine import InvalidTextError
-from maid_wyoming.server import AUDIO_CHUNK_BYTES, MaidServer
+from chibi_wyoming.engine import InvalidTextError
+from chibi_wyoming.server import AUDIO_CHUNK_BYTES, ChibiServer
 
 from .conftest import (
     FakeEngine,
@@ -23,7 +23,7 @@ from .conftest import (
 
 def test_describe_advertises_bilingual_tts() -> None:
     async def scenario() -> None:
-        server = MaidServer(make_settings(), FakeEngine())
+        server = ChibiServer(make_settings(), FakeEngine())
         await server.start()
         try:
             event = await describe("127.0.0.1", server.bound_port)
@@ -34,31 +34,35 @@ def test_describe_advertises_bilingual_tts() -> None:
             assert program.name == "chibi-tts"
             assert program.installed is True
             assert program.supports_synthesize_streaming is False
-            assert program.attribution.url.endswith("/uezo/maid-k2-3481-tiny-voca")
+            assert program.attribution.url.endswith("/kevinzhow/mili-tts")
             assert [voice.name for voice in program.voices] == [
-                "maid-k2-3481-zh",
-                "maid-k2-3481-en",
+                "suqing",
+                "linxi",
+                "luchuan",
             ]
             assert [voice.languages for voice in program.voices] == [
-                ["zh-CN"],
-                ["en-US"],
+                ["zh-CN", "en-US"],
+                ["zh-CN", "en-US"],
+                ["zh-CN", "en-US"],
             ]
             assert all(voice.installed for voice in program.voices)
-            assert program.description and "ONNX Runtime CPU" in program.description
+            assert program.description and "mili-tts" in program.description
         finally:
             await server.stop()
 
     asyncio.run(scenario())
 
 
-def test_describe_only_advertises_installed_language() -> None:
+def test_describe_only_advertises_installed_voice() -> None:
     async def scenario() -> None:
-        server = MaidServer(make_settings(MAID_LANGUAGES="en"), FakeEngine())
+        server = ChibiServer(make_settings(MILI_VOICES="linxi"), FakeEngine())
         await server.start()
         try:
             info = Info.from_event(await describe("127.0.0.1", server.bound_port))
-            assert [voice.name for voice in info.tts[0].voices] == ["maid-k2-3481-en"]
-            assert [voice.languages for voice in info.tts[0].voices] == [["en-US"]]
+            assert [voice.name for voice in info.tts[0].voices] == ["linxi"]
+            assert [voice.languages for voice in info.tts[0].voices] == [
+                ["zh-CN", "en-US"]
+            ]
         finally:
             await server.stop()
 
@@ -69,7 +73,7 @@ def test_synthesize_returns_start_chunks_stop_and_pcm() -> None:
     async def scenario() -> None:
         pcm = bytes(range(256)) * 40
         engine = FakeEngine(pcm=pcm)
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             text = "主人，你好！"
@@ -77,7 +81,7 @@ def test_synthesize_returns_start_chunks_stop_and_pcm() -> None:
                 "127.0.0.1",
                 server.bound_port,
                 text,
-                voice={"name": "maid-k2-3481-zh"},
+                voice={"name": "suqing"},
             )
             start_event, chunks, received = audio_from_events(events)
             start = AudioStart.from_event(start_event)
@@ -88,7 +92,7 @@ def test_synthesize_returns_start_chunks_stop_and_pcm() -> None:
             assert [len(chunk.audio) for chunk in converted] == [4096, 4096, 2048]
             assert max(len(chunk.audio) for chunk in converted) <= AUDIO_CHUNK_BYTES
             assert received == pcm
-            assert engine.calls == [("zh", text)]
+            assert engine.calls == [("suqing", text)]
         finally:
             await server.stop()
 
@@ -98,7 +102,7 @@ def test_synthesize_returns_start_chunks_stop_and_pcm() -> None:
 def test_voice_language_field_routes_without_name() -> None:
     async def scenario() -> None:
         engine = FakeEngine()
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             events = await request_events(
@@ -108,7 +112,7 @@ def test_voice_language_field_routes_without_name() -> None:
                 voice={"language": "en-US"},
             )
             assert AudioStop.is_type(events[-1].type)
-            assert engine.calls == [("en", "Hello!")]
+            assert engine.calls == [("suqing", "Hello!")]
         finally:
             await server.stop()
 
@@ -118,12 +122,37 @@ def test_voice_language_field_routes_without_name() -> None:
 def test_no_voice_uses_configured_default() -> None:
     async def scenario() -> None:
         engine = FakeEngine()
-        server = MaidServer(make_settings(DEFAULT_VOICE="maid-k2-3481-en"), engine)
+        server = ChibiServer(make_settings(DEFAULT_VOICE="linxi"), engine)
         await server.start()
         try:
             events = await request_events("127.0.0.1", server.bound_port, "Hello!")
             assert AudioStop.is_type(events[-1].type)
-            assert engine.calls == [("en", "Hello!")]
+            assert engine.calls == [("linxi", "Hello!")]
+        finally:
+            await server.stop()
+
+    asyncio.run(scenario())
+
+
+def test_voice_name_switches_between_installed_voices() -> None:
+    async def scenario() -> None:
+        engine = FakeEngine()
+        server = ChibiServer(make_settings(), engine)
+        await server.start()
+        try:
+            for name in ("suqing", "linxi", "luchuan"):
+                events = await request_events(
+                    "127.0.0.1",
+                    server.bound_port,
+                    "你好！",
+                    voice={"name": name},
+                )
+                assert AudioStop.is_type(events[-1].type)
+            assert engine.calls == [
+                ("suqing", "你好！"),
+                ("linxi", "你好！"),
+                ("luchuan", "你好！"),
+            ]
         finally:
             await server.stop()
 
@@ -133,7 +162,7 @@ def test_no_voice_uses_configured_default() -> None:
 def test_invalid_voice_returns_protocol_error_without_call() -> None:
     async def scenario() -> None:
         engine = FakeEngine()
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             events = await request_events(
@@ -146,7 +175,7 @@ def test_invalid_voice_returns_protocol_error_without_call() -> None:
             assert Error.is_type(events[0].type)
             error = Error.from_event(events[0])
             assert error.code == "invalid_voice"
-            assert "maid-k2-3481-zh" in error.text
+            assert "suqing" in error.text
             assert engine.calls == []
         finally:
             await server.stop()
@@ -157,8 +186,8 @@ def test_invalid_voice_returns_protocol_error_without_call() -> None:
 def test_input_validation_and_error_codes() -> None:
     async def scenario() -> None:
         engine = FakeEngine()
-        settings = make_settings(TTS_MAX_TEXT_CHARS="8", MAID_LANGUAGES="zh")
-        server = MaidServer(settings, engine)
+        settings = make_settings(TTS_MAX_TEXT_CHARS="8", MILI_VOICES="suqing")
+        server = ChibiServer(settings, engine)
         await server.start()
         try:
             port = server.bound_port
@@ -167,7 +196,7 @@ def test_input_validation_and_error_codes() -> None:
                 ("a\x00b", None, "invalid_text"),
                 ("123456789", None, "text_too_long"),
                 ("你好", {"language": "ja-JP"}, "invalid_voice"),
-                ("Hello", {"name": "maid-k2-3481-en"}, "invalid_voice"),
+                ("Hello", {"name": "linxi"}, "invalid_voice"),
                 ("你好", {"speaker": "someone"}, "unsupported_speaker"),
             ]
             for text, voice, code in cases:
@@ -184,7 +213,7 @@ def test_input_validation_and_error_codes() -> None:
 def test_ssml_is_rejected() -> None:
     async def scenario() -> None:
         engine = FakeEngine()
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             events = await request_events(
@@ -205,7 +234,7 @@ def test_ssml_is_rejected() -> None:
 def test_engine_input_error_is_reported_as_invalid_text() -> None:
     async def scenario() -> None:
         engine = FakeEngine(error=InvalidTextError("internal details"))
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             events = await request_events("127.0.0.1", server.bound_port, "!!??")
@@ -222,7 +251,7 @@ def test_engine_input_error_is_reported_as_invalid_text() -> None:
 def test_engine_failure_does_not_leak_internals() -> None:
     async def scenario() -> None:
         engine = FakeEngine(error=RuntimeError("secret stack detail"))
-        server = MaidServer(make_settings(), engine)
+        server = ChibiServer(make_settings(), engine)
         await server.start()
         try:
             events = await request_events("127.0.0.1", server.bound_port, "Hello")
@@ -238,7 +267,7 @@ def test_engine_failure_does_not_leak_internals() -> None:
 
 def test_unsupported_events_are_dropped_and_connection_stays_usable() -> None:
     async def scenario() -> None:
-        server = MaidServer(make_settings(), FakeEngine())
+        server = ChibiServer(make_settings(), FakeEngine())
         await server.start()
         try:
             port = server.bound_port
@@ -272,7 +301,7 @@ def test_busy_request_is_rejected_without_unbounded_queueing() -> None:
         settings = make_settings(
             MAX_CONCURRENCY="1", MAX_QUEUE="0", SYNTHESIS_TIMEOUT_SECONDS="5"
         )
-        server = MaidServer(settings, engine)
+        server = ChibiServer(settings, engine)
         await server.start()
         first = asyncio.create_task(
             request_events("127.0.0.1", server.bound_port, "first")
@@ -285,7 +314,7 @@ def test_busy_request_is_rejected_without_unbounded_queueing() -> None:
             release.set()
             first_events = await asyncio.wait_for(first, timeout=3)
             assert AudioStop.is_type(first_events[-1].type)
-            assert engine.calls == [("zh", "first")]
+            assert engine.calls == [("suqing", "first")]
         finally:
             release.set()
             if not first.done():
@@ -303,7 +332,7 @@ def test_timed_out_job_is_bounded_and_service_recovers() -> None:
             MAX_QUEUE="0",
             SYNTHESIS_TIMEOUT_SECONDS="0.1",
         )
-        server = MaidServer(settings, engine)
+        server = ChibiServer(settings, engine)
         await server.start()
         try:
             first = await request_events("127.0.0.1", server.bound_port, "first")
@@ -322,10 +351,10 @@ def test_timed_out_job_is_bounded_and_service_recovers() -> None:
 
 
 def test_healthcheck_handshake_and_failure(monkeypatch) -> None:
-    from maid_wyoming.healthcheck import check, main
+    from chibi_wyoming.healthcheck import check, main
 
     async def healthy() -> None:
-        server = MaidServer(make_settings(), FakeEngine())
+        server = ChibiServer(make_settings(), FakeEngine())
         await server.start()
         try:
             monkeypatch.setenv("WYOMING_HOST", "127.0.0.1")

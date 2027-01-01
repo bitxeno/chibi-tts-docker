@@ -15,11 +15,19 @@ from wyoming.event import Event
 from wyoming.info import Describe
 from wyoming.tts import Synthesize
 
-from maid_wyoming.config import Settings, load_settings
-from maid_wyoming.engine import AudioResult
+from chibi_wyoming.config import Settings, load_settings
+from chibi_wyoming.engine import AudioResult
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = PROJECT_ROOT / ".cache" / "model"
+RUNNER_BIN = (
+    PROJECT_ROOT
+    / "native"
+    / "mili-tts-runner"
+    / "target"
+    / "release"
+    / "mili-tts-runner"
+)
 
 
 def free_port() -> int:
@@ -32,7 +40,8 @@ def make_settings(**overrides: Any) -> Settings:
     env = {
         "WYOMING_HOST": "127.0.0.1",
         "WYOMING_PORT": str(free_port()),
-        "MAID_MODEL_DIR": str(MODEL_DIR),
+        "MILI_MODEL_DIR": str(MODEL_DIR),
+        "MILI_RUNNER_BIN": str(RUNNER_BIN),
         "LOG_LEVEL": "DEBUG",
     }
     env.update({key: str(value) for key, value in overrides.items()})
@@ -58,8 +67,8 @@ class FakeEngine:
         self.release = release
         self.calls: list[tuple[str, str]] = []
 
-    def synthesize(self, language: str, text: str) -> AudioResult:
-        self.calls.append((language, text))
+    def synthesize(self, voice: str, text: str) -> AudioResult:
+        self.calls.append((voice, text))
         if self.started is not None:
             self.started.set()
         if self.release is not None:

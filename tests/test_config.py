@@ -2,39 +2,42 @@ from __future__ import annotations
 
 import pytest
 
-from maid_wyoming.config import ConfigError, Settings, load_settings
+from chibi_wyoming.config import ConfigError, Settings, load_settings
 
 
-def test_defaults_are_bilingual_with_mandarin_default() -> None:
+def test_defaults_are_all_voices_with_suqing_default() -> None:
     settings = load_settings({})
     assert isinstance(settings, Settings)
     assert settings.host == "0.0.0.0"
     assert settings.port == 10300
-    assert settings.languages == ("zh", "en")
-    assert settings.default_language == "zh"
-    assert settings.default_voice == "maid-k2-3481-zh"
+    assert settings.voices == ("suqing", "linxi", "luchuan")
+    assert settings.default_voice == "suqing"
     assert settings.zeroconf is False
     assert settings.max_concurrency == 1
     assert settings.max_queue == 8
     assert settings.synthesis_timeout == 60.0
 
 
-def test_english_only_image_defaults_to_english() -> None:
-    settings = load_settings({"MAID_LANGUAGES": "en"})
-    assert settings.languages == ("en",)
-    assert settings.default_language == "en"
-    assert settings.default_voice == "maid-k2-3481-en"
+def test_voice_subset_defaults_to_its_first_voice() -> None:
+    settings = load_settings({"MILI_VOICES": "linxi"})
+    assert settings.voices == ("linxi",)
+    assert settings.default_voice == "linxi"
 
 
-def test_language_order_is_kept_and_duplicates_removed() -> None:
-    settings = load_settings({"MAID_LANGUAGES": "EN, en ,zh"})
-    assert settings.languages == ("en", "zh")
-    assert settings.default_language == "zh"
+def test_voice_order_is_kept_and_duplicates_removed() -> None:
+    settings = load_settings({"MILI_VOICES": "LINXI, luchuan ,suqing, linxi"})
+    assert settings.voices == ("linxi", "luchuan", "suqing")
+    assert settings.default_voice == "linxi"
 
 
-def test_explicit_voice_selects_default_language() -> None:
-    settings = load_settings({"DEFAULT_VOICE": "maid-k2-3481-en"})
-    assert settings.default_language == "en"
+def test_explicit_default_voice_overrides_first_voice() -> None:
+    settings = load_settings({"DEFAULT_VOICE": "luchuan"})
+    assert settings.default_voice == "luchuan"
+
+
+def test_explicit_default_voice_is_case_insensitive() -> None:
+    settings = load_settings({"DEFAULT_VOICE": "LINXI"})
+    assert settings.default_voice == "linxi"
 
 
 @pytest.mark.parametrize(
@@ -44,8 +47,6 @@ def test_explicit_voice_selects_default_language() -> None:
         ("WYOMING_PORT", "0"),
         ("WYOMING_PORT", "65536"),
         ("WYOMING_PORT", "nope"),
-        ("ORT_THREADS", "0"),
-        ("ORT_THREADS", "65"),
         ("TTS_SEED", "-1"),
         ("TTS_SEED", "2147483648"),
         ("TTS_SPEED", "0.49"),
@@ -59,9 +60,9 @@ def test_explicit_voice_selects_default_language() -> None:
         ("MAX_QUEUE", "101"),
         ("SYNTHESIS_TIMEOUT_SECONDS", "0"),
         ("SYNTHESIS_TIMEOUT_SECONDS", "601"),
-        ("MAID_LANGUAGES", ""),
-        ("MAID_LANGUAGES", "zh,ja"),
-        ("MAID_LANGUAGES", "en,"),
+        ("MILI_VOICES", ""),
+        ("MILI_VOICES", "suqing,unknown"),
+        ("MILI_VOICES", "suqing,"),
         ("DEFAULT_VOICE", "not-a-voice"),
         ("WYOMING_ZEROCONF", "sometimes"),
         ("WYOMING_ZEROCONF_NAME", "bad.name"),
@@ -74,9 +75,9 @@ def test_invalid_values_are_rejected(name: str, value: str) -> None:
         load_settings({name: value})
 
 
-def test_default_voice_must_be_in_installed_languages() -> None:
+def test_default_voice_must_be_in_installed_voices() -> None:
     with pytest.raises(ConfigError, match="DEFAULT_VOICE"):
-        load_settings({"MAID_LANGUAGES": "en", "DEFAULT_VOICE": "maid-k2-3481-zh"})
+        load_settings({"MILI_VOICES": "suqing", "DEFAULT_VOICE": "linxi"})
 
 
 def test_valid_overrides() -> None:
@@ -84,10 +85,10 @@ def test_valid_overrides() -> None:
         {
             "WYOMING_HOST": "127.0.0.1",
             "WYOMING_PORT": "10301",
-            "MAID_MODEL_DIR": "/models",
-            "MAID_LANGUAGES": "zh",
-            "DEFAULT_VOICE": "maid-k2-3481-zh",
-            "ORT_THREADS": "1",
+            "MILI_MODEL_DIR": "/models",
+            "MILI_RUNNER_BIN": "/usr/local/bin/mili-tts-runner",
+            "MILI_VOICES": "linxi,suqing",
+            "DEFAULT_VOICE": "linxi",
             "TTS_SPEED": "0.9",
             "TTS_SEED": "7",
             "TTS_MAX_TEXT_CHARS": "400",
@@ -103,9 +104,9 @@ def test_valid_overrides() -> None:
     assert settings.host == "127.0.0.1"
     assert settings.port == 10301
     assert str(settings.model_dir) == "/models"
-    assert settings.languages == ("zh",)
-    assert settings.default_language == "zh"
-    assert settings.ort_threads == 1
+    assert str(settings.runner_bin) == "/usr/local/bin/mili-tts-runner"
+    assert settings.voices == ("linxi", "suqing")
+    assert settings.default_voice == "linxi"
     assert settings.speed == 0.9
     assert settings.seed == 7
     assert settings.max_text_chars == 400
