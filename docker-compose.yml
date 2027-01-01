@@ -22,8 +22,6 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     # The service keeps no state on disk: everything it needs is read-only.
     read_only: true
-    tmpfs:
-      - /tmp:rw,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:
